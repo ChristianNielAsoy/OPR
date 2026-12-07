@@ -6,7 +6,24 @@
 
     <template v-else>
       <div class="text-h5 text-weight-bold q-mb-xs">{{ groupName }}</div>
-      <div class="text-caption text-grey-6 q-mb-lg">{{ variants.length }} recipes</div>
+      <div class="text-caption text-grey-6 q-mb-xs">{{ variants.length }} recipes</div>
+
+      <!-- Signature ingredients (F26) -->
+      <div v-if="signatureIngredients.length > 0" class="q-mb-md">
+        <div class="text-caption text-grey-6 q-mb-xs">Signature ingredients</div>
+        <div class="q-gutter-xs">
+          <q-chip
+            v-for="name in signatureIngredients"
+            :key="name"
+            dense
+            outline
+            color="primary"
+            size="sm"
+          >
+            {{ name }}
+          </q-chip>
+        </div>
+      </div>
 
       <div v-if="variants.length === 0" class="text-center text-grey-6 q-mt-xl">
         <q-icon name="no_meals" size="48px" />
@@ -67,6 +84,7 @@ const groupId = route.params['id'] as string
 const loading = ref(true)
 const groupName = ref('')
 const variants = ref<VariantRow[]>([])
+const signatureIngredients = ref<string[]>([])
 
 function statusColor(s: string): string {
   return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
@@ -92,6 +110,28 @@ onMounted(async () => {
     technique: v.technique as string | null,
     status: v.status as string,
   }))
+
+  // Signature ingredients (F26): top ingredients by occurrence across this group's recipes
+  const variantIds = variants.value.map((v) => v.id)
+  if (variantIds.length > 0) {
+    const { data: ingData } = await supabase
+      .from('variant_ingredients')
+      .select('ingredient:ingredient_master!ingredient_id(name)')
+      .in('variant_id', variantIds)
+      .in('role', ['main', 'aromatic'])
+      .eq('optional', false)
+
+    const counts: Record<string, number> = {}
+    for (const row of (ingData ?? []) as any[]) {
+      const name = (row.ingredient as { name: string } | null)?.name
+      if (name) counts[name] = (counts[name] ?? 0) + 1
+    }
+    signatureIngredients.value = Object.entries(counts)
+      .filter(([, n]) => n >= 2)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 7)
+      .map(([name]) => name)
+  }
 
   loading.value = false
 })
