@@ -179,6 +179,18 @@
           label="Reset"
           @click="preppedIds = []"
         />
+        <!-- Unit guide (F41) -->
+        <q-btn
+          flat
+          round
+          dense
+          icon="straighten"
+          color="grey-5"
+          size="sm"
+          @click="unitGuideOpen = true"
+        >
+          <q-tooltip>Unit conversions</q-tooltip>
+        </q-btn>
       </div>
       <q-list separator>
         <q-item v-for="ing in scaledIngredients" :key="ing.id" class="q-px-none">
@@ -462,6 +474,43 @@
       </q-card>
     </q-dialog>
 
+    <!-- Unit guide dialog (F41) -->
+    <q-dialog v-model="unitGuideOpen">
+      <q-card style="min-width: 280px">
+        <q-card-section>
+          <div class="text-h6">Unit Guide</div>
+        </q-card-section>
+        <q-card-section class="q-pt-none">
+          <div class="text-caption text-grey-6 q-mb-xs">Volume</div>
+          <q-list dense>
+            <q-item v-for="row in unitGuide.volume" :key="row.from" class="q-px-none">
+              <q-item-section>
+                <q-item-label class="text-weight-medium">{{ row.from }}</q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <q-item-label caption>{{ row.to }}</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+          <q-separator class="q-my-sm" />
+          <div class="text-caption text-grey-6 q-mb-xs">Weight</div>
+          <q-list dense>
+            <q-item v-for="row in unitGuide.weight" :key="row.from" class="q-px-none">
+              <q-item-section>
+                <q-item-label class="text-weight-medium">{{ row.from }}</q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <q-item-label caption>{{ row.to }}</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Close" v-close-popup />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <!-- Log cook dialog (F33) -->
     <q-dialog v-model="logDialog.open" position="bottom">
       <q-card style="width: 100%; max-width: 480px">
@@ -660,6 +709,24 @@ const noteDialog = reactive({ open: false, text: '' })
 
 // Cook mode (F39)
 const cookMode = ref(false)
+
+// Unit guide (F41)
+const unitGuideOpen = ref(false)
+const unitGuide = {
+  volume: [
+    { from: '1 cup', to: '240 ml · 16 tbsp · 48 tsp' },
+    { from: '1 tbsp', to: '15 ml · 3 tsp' },
+    { from: '1 tsp', to: '5 ml' },
+    { from: '1 liter', to: '1000 ml · ~4 cups' },
+  ],
+  weight: [
+    { from: '1 kg', to: '1000 g · 2.2 lbs' },
+    { from: '1 lb', to: '454 g · 16 oz' },
+    { from: '1 oz', to: '28 g' },
+    { from: '100 g rice', to: '~½ cup (raw)' },
+    { from: '100 g flour', to: '~¾ cup' },
+  ],
+}
 const currentStep = ref(0)
 
 function enterCookMode(): void {

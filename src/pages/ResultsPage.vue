@@ -135,6 +135,18 @@
         @open="openVariant"
         class="q-mt-lg"
       />
+      <q-btn
+        v-if="filtered.missing_few.length > 0"
+        flat
+        no-caps
+        dense
+        size="sm"
+        icon="add_shopping_cart"
+        color="grey-6"
+        label="Add all missing to grocery"
+        class="q-mt-xs full-width"
+        @click="addAllMissingToGrocery"
+      />
 
       <!-- Needs a Swap -->
       <BucketSection
@@ -179,12 +191,14 @@ import { useMatchVariants } from '@/composables/useMatchVariants'
 import { usePantryStore } from '@/stores/pantryStore'
 import { useMatchStore } from '@/stores/matchStore'
 import BucketSection from '@/components/BucketSection.vue'
+import { useGroceryStore } from '@/stores/groceryStore'
 import type { MatchResult, MatchBuckets } from '@/composables/useMatchVariants'
 import type { PantryItem } from '@/stores/pantryStore'
 
 const router = useRouter()
 const pantry = usePantryStore()
 const matchStore = useMatchStore()
+const grocery = useGroceryStore()
 const { buckets, loading, noMatches, match } = useMatchVariants()
 
 // ── Filters (F20) ─────────────────────────────────────────────────────────────
@@ -267,6 +281,14 @@ onMounted(async () => {
 
 function openVariant(card: MatchResult): void {
   void router.push(`/variant/${card.variant_id}`)
+}
+
+// F40: batch add all missing ingredients from "Missing 1-2" bucket to grocery
+function addAllMissingToGrocery(): void {
+  const cards = hasFilters.value ? filtered.value.missing_few : buckets.value.missing_few
+  for (const card of cards) {
+    grocery.addMany(card.missing_names, card.variant_title)
+  }
 }
 
 function surpriseMe(): void {
