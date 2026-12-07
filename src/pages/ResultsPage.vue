@@ -104,6 +104,28 @@
         </div>
       </div>
 
+      <!-- Daily pick (F54) -->
+      <q-banner
+        v-if="dailyPick && !hasFilters"
+        class="bg-purple-1 text-purple-9 rounded-borders q-mb-md"
+        dense
+      >
+        <template #avatar><q-icon name="today" color="purple-5" /></template>
+        Today's pick:
+        <strong>{{ dailyPick.dish_name }}</strong>
+        <span class="text-caption q-ml-xs">{{ dailyPick.variant_title }}</span>
+        <template #action>
+          <q-btn
+            flat
+            dense
+            no-caps
+            color="purple-7"
+            label="Cook it"
+            @click="openVariant(dailyPick)"
+          />
+        </template>
+      </q-banner>
+
       <!-- Buy 1, unlock more (F18) -->
       <q-banner
         v-if="buyOneUnlock && !hasFilters"
@@ -232,6 +254,15 @@ const techniqueOptions = computed(() => {
 const hasFilters = computed(
   () => filterGroup.value !== null || filterTechnique.value !== null || filterTime.value !== null,
 )
+
+// Daily pick (F54) — consistent daily suggestion from cook_now, seeded by date
+const dailyPick = computed(() => {
+  const pool = buckets.value.cook_now
+  if (!pool.length) return null
+  const today = new Date().toISOString().slice(0, 10)
+  const seed = today.split('-').reduce((acc, n) => acc + parseInt(n, 10), 0)
+  return pool[seed % pool.length] ?? null
+})
 
 // Buy 1, unlock more (F18) — which single missing ingredient appears in the most missing_few recipes
 const buyOneUnlock = computed(() => {
