@@ -17,6 +17,7 @@ export interface MatchResult {
   pantry_hits: number
   time_mins: number | null
   technique: string | null
+  sibling_groups?: string[]
 }
 
 export interface MatchBuckets {

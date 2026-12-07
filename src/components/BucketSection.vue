@@ -30,6 +30,11 @@
                 {{ card.status }}
               </q-badge>
             </div>
+            <!-- F19: Same dish cooked in other cultures -->
+            <div v-if="card.sibling_groups?.length" class="text-caption text-grey-5 q-mt-xs">
+              <q-icon name="public" size="11px" />
+              Also: {{ card.sibling_groups.join(', ') }}
+            </div>
           </div>
           <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
         </div>

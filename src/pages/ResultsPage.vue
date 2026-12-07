@@ -414,6 +414,46 @@ function clearFilters(): void {
   filterDiet.value = null
 }
 
+// ── Sibling groups enrichment (F19) ───────────────────────────────────────────
+
+async function enrichWithSiblings(cards: MatchResult[]): Promise<void> {
+  if (!cards.length) return
+
+  const variantIds = cards.map((c) => c.variant_id)
+
+  const { data: vData } = await supabase.from('variants').select('id, dish_id').in('id', variantIds)
+
+  const rows = (vData ?? []) as { id: string; dish_id: string }[]
+  const dishIds = [...new Set(rows.map((r) => r.dish_id))]
+  const variantToDish: Record<string, string> = {}
+  for (const r of rows) variantToDish[r.id] = r.dish_id
+
+  if (!dishIds.length) return
+
+  const { data: sibData } = await supabase
+    .from('variants')
+    .select('dish_id, grp:groups!group_id(name)')
+    .in('dish_id', dishIds)
+
+  const dishToGroups: Record<string, string[]> = {}
+  for (const s of (sibData ?? []) as any[]) {
+    const gname = (s.grp as { name: string } | null)?.name
+    if (!gname || !dishToGroups[s.dish_id as string]) {
+      if (gname) dishToGroups[s.dish_id as string] = []
+    }
+    if (gname && !dishToGroups[s.dish_id as string]!.includes(gname)) {
+      dishToGroups[s.dish_id as string]!.push(gname)
+    }
+  }
+
+  for (const card of cards) {
+    const dId = variantToDish[card.variant_id]
+    if (!dId) continue
+    const siblings = (dishToGroups[dId] ?? []).filter((g) => g !== card.group_name)
+    if (siblings.length) card.sibling_groups = siblings
+  }
+}
+
 // ── Load ──────────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
@@ -422,6 +462,7 @@ onMounted(async () => {
 
   const all = [...buckets.value.cook_now, ...buckets.value.missing_few, ...buckets.value.needs_swap]
   matchStore.setResults(all)
+  void enrichWithSiblings(all)
 })
 
 function openVariant(card: MatchResult): void {
