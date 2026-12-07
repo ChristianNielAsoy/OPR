@@ -5,7 +5,7 @@
       <q-spinner-dots color="primary" size="48px" />
     </div>
 
-    <!-- No matches (F01.5 / F02) -->
+    <!-- No matches -->
     <div v-else-if="noMatches" class="text-center q-mt-xl text-grey-6">
       <q-icon name="no_meals" size="64px" />
       <div class="text-h6 q-mt-sm">No matches</div>
@@ -34,55 +34,191 @@
         </span>
       </q-banner>
 
+      <!-- Filters (F20) -->
+      <div class="q-mb-md">
+        <div class="row q-gutter-sm items-center">
+          <!-- Group filter -->
+          <q-select
+            v-model="filterGroup"
+            :options="groupOptions"
+            outlined
+            dense
+            clearable
+            label="Group"
+            style="min-width: 140px"
+            emit-value
+            map-options
+          />
+          <!-- Technique filter -->
+          <q-select
+            v-if="techniqueOptions.length > 0"
+            v-model="filterTechnique"
+            :options="techniqueOptions"
+            outlined
+            dense
+            clearable
+            label="Technique"
+            style="min-width: 130px"
+            emit-value
+            map-options
+          />
+        </div>
+        <!-- Time filter chips -->
+        <div class="q-mt-xs q-gutter-xs">
+          <q-chip
+            v-for="opt in timeOptions"
+            :key="opt.label"
+            clickable
+            dense
+            :color="filterTime === opt.value ? 'primary' : undefined"
+            :outline="filterTime !== opt.value"
+            @click="filterTime = filterTime === opt.value ? null : opt.value"
+          >
+            {{ opt.label }}
+          </q-chip>
+          <span v-if="hasFilters" class="q-ml-sm">
+            <q-btn
+              flat
+              dense
+              no-caps
+              size="sm"
+              color="grey-6"
+              label="Clear filters"
+              @click="clearFilters"
+            />
+          </span>
+        </div>
+      </div>
+
       <!-- Cook Now -->
       <BucketSection
-        v-if="buckets.cook_now.length > 0"
+        v-if="filtered.cook_now.length > 0"
         label="Cook Now"
         icon="check_circle"
         color="positive"
-        :cards="buckets.cook_now"
+        :cards="filtered.cook_now"
         @open="openVariant"
       />
 
       <!-- Missing 1-2 -->
       <BucketSection
-        v-if="buckets.missing_few.length > 0"
+        v-if="filtered.missing_few.length > 0"
         label="Missing 1–2"
         icon="shopping_cart"
         color="warning"
-        :cards="buckets.missing_few"
+        :cards="filtered.missing_few"
         @open="openVariant"
         class="q-mt-lg"
       />
 
       <!-- Needs a Swap -->
       <BucketSection
-        v-if="buckets.needs_swap.length > 0"
+        v-if="filtered.needs_swap.length > 0"
         label="Needs a Swap"
         icon="swap_horiz"
         color="info"
-        :cards="buckets.needs_swap"
+        :cards="filtered.needs_swap"
         @open="openVariant"
         class="q-mt-lg"
       />
+
+      <!-- All filtered out -->
+      <div
+        v-if="
+          hasFilters &&
+          filtered.cook_now.length === 0 &&
+          filtered.missing_few.length === 0 &&
+          filtered.needs_swap.length === 0
+        "
+        class="text-center text-grey-6 q-mt-xl"
+      >
+        <q-icon name="filter_alt_off" size="48px" />
+        <div class="q-mt-sm">No results match the current filters.</div>
+        <q-btn
+          flat
+          no-caps
+          label="Clear filters"
+          color="primary"
+          class="q-mt-sm"
+          @click="clearFilters"
+        />
+      </div>
     </template>
   </q-page>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMatchVariants } from '@/composables/useMatchVariants'
 import { usePantryStore } from '@/stores/pantryStore'
 import { useMatchStore } from '@/stores/matchStore'
 import BucketSection from '@/components/BucketSection.vue'
-import type { MatchResult } from '@/composables/useMatchVariants'
+import type { MatchResult, MatchBuckets } from '@/composables/useMatchVariants'
 import type { PantryItem } from '@/stores/pantryStore'
 
 const router = useRouter()
 const pantry = usePantryStore()
 const matchStore = useMatchStore()
 const { buckets, loading, noMatches, match } = useMatchVariants()
+
+// ── Filters (F20) ─────────────────────────────────────────────────────────────
+
+const filterGroup = ref<string | null>(null)
+const filterTechnique = ref<string | null>(null)
+const filterTime = ref<string | null>(null)
+
+const timeOptions = [
+  { label: '< 30 min', value: 'lt30' },
+  { label: '30–60 min', value: 'bt3060' },
+  { label: '> 60 min', value: 'gt60' },
+]
+
+const allCards = computed(() => [
+  ...buckets.value.cook_now,
+  ...buckets.value.missing_few,
+  ...buckets.value.needs_swap,
+])
+
+const groupOptions = computed(() => {
+  const names = [...new Set(allCards.value.map((c) => c.group_name).filter(Boolean))] as string[]
+  return names.sort().map((n) => ({ label: n, value: n }))
+})
+
+const techniqueOptions = computed(() => {
+  const techs = [...new Set(allCards.value.map((c) => c.technique).filter(Boolean))] as string[]
+  return techs.sort().map((t) => ({ label: t, value: t }))
+})
+
+const hasFilters = computed(
+  () => filterGroup.value !== null || filterTechnique.value !== null || filterTime.value !== null,
+)
+
+function passesFilter(card: MatchResult): boolean {
+  if (filterGroup.value && card.group_name !== filterGroup.value) return false
+  if (filterTechnique.value && card.technique !== filterTechnique.value) return false
+  if (filterTime.value) {
+    const t = card.time_mins
+    if (filterTime.value === 'lt30' && (t === null || t >= 30)) return false
+    if (filterTime.value === 'bt3060' && (t === null || t < 30 || t > 60)) return false
+    if (filterTime.value === 'gt60' && (t === null || t <= 60)) return false
+  }
+  return true
+}
+
+const filtered = computed((): MatchBuckets => ({
+  cook_now: buckets.value.cook_now.filter(passesFilter),
+  missing_few: buckets.value.missing_few.filter(passesFilter),
+  needs_swap: buckets.value.needs_swap.filter(passesFilter),
+}))
+
+function clearFilters(): void {
+  filterGroup.value = null
+  filterTechnique.value = null
+  filterTime.value = null
+}
+
+// ── Load ──────────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
   await Promise.all([pantry.fetchPantryItems(), pantry.fetchStaples()])

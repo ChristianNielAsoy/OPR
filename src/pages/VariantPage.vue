@@ -28,13 +28,11 @@
       </div>
 
       <!-- Dish + variant title -->
-      <div class="q-mb-xs text-caption text-grey-6 text-uppercase letter-spacing-wide">
-        {{ variant.dish_name }}
-      </div>
+      <div class="q-mb-xs text-caption text-grey-6 text-uppercase">{{ variant.dish_name }}</div>
       <div class="text-h5 text-weight-bold q-mb-xs">{{ variant.title }}</div>
 
       <!-- Meta row -->
-      <div class="row items-center q-gutter-sm q-mb-md text-grey-7">
+      <div class="row items-center q-gutter-sm q-mb-xs text-grey-7">
         <span v-if="variant.group_name">
           <q-icon name="place" size="14px" /> {{ variant.group_name }}
         </span>
@@ -45,6 +43,16 @@
           <q-icon name="local_fire_department" size="14px" /> {{ variant.technique }}
         </span>
         <q-badge :color="statusColor" class="text-capitalize">{{ variant.status }}</q-badge>
+        <!-- Favorite toggle (F31) -->
+        <q-btn
+          flat
+          dense
+          round
+          :icon="isFav ? 'favorite' : 'favorite_border'"
+          :color="isFav ? 'negative' : 'grey-5'"
+          size="sm"
+          @click="void toggleFav(variantId)"
+        />
         <q-btn
           flat
           dense
@@ -56,7 +64,32 @@
         />
       </div>
 
-      <!-- Why it matched card (F05) -->
+      <!-- Source URL -->
+      <div v-if="variant.source_url" class="text-caption text-grey-6 q-mb-sm">
+        Source:
+        <a :href="variant.source_url" target="_blank" rel="noopener" class="text-primary">
+          {{ variant.source_url }}
+        </a>
+      </div>
+
+      <!-- Personal note (F32) — shown prominently -->
+      <q-card
+        v-if="noteBody"
+        flat
+        bordered
+        class="bg-yellow-1 q-mb-md cursor-pointer"
+        @click="openNoteDialog"
+      >
+        <q-card-section class="q-py-sm">
+          <div class="row items-start no-wrap">
+            <q-icon name="sticky_note_2" color="warning" class="q-mr-xs q-mt-xs" />
+            <div class="text-body2 col">{{ noteBody }}</div>
+            <q-icon name="edit" size="14px" color="grey-5" class="q-mt-xs" />
+          </div>
+        </q-card-section>
+      </q-card>
+
+      <!-- Why it matched (F05) -->
       <q-card v-if="matchResult" flat bordered class="bg-blue-1 q-mb-md">
         <q-card-section class="q-py-sm">
           <div class="text-caption text-weight-medium text-blue-9">Why it matched</div>
@@ -90,6 +123,16 @@
         </q-card-section>
       </q-card>
 
+      <!-- Last cooked (F33) -->
+      <div v-if="lastCook" class="text-caption text-grey-6 q-mb-md row items-center q-gutter-xs">
+        <q-icon name="restaurant" size="14px" />
+        <span>Last cooked {{ lastCook.cooked_on }}</span>
+        <span v-if="lastCook.rating">
+          <q-rating :model-value="lastCook.rating" size="xs" color="warning" readonly />
+        </span>
+        <span v-if="lastCook.note" class="text-italic">"{{ lastCook.note }}"</span>
+      </div>
+
       <!-- Servings stepper (F08) -->
       <div class="row items-center q-mb-md">
         <div class="text-subtitle2 col">Servings</div>
@@ -111,12 +154,36 @@
         Salt, spices, and cook time may not scale linearly at this ratio.
       </q-banner>
 
-      <!-- Ingredients (F08 + F09) -->
-      <div class="text-subtitle1 text-weight-medium q-mb-sm">Ingredients</div>
+      <!-- Ingredients (F08 + F09 + F28 prep checklist) -->
+      <div class="row items-center q-mb-sm">
+        <div class="text-subtitle1 text-weight-medium col">Ingredients</div>
+        <q-btn
+          v-if="anyPrepped"
+          flat
+          dense
+          no-caps
+          size="sm"
+          color="grey-5"
+          label="Reset"
+          @click="preppedIds = []"
+        />
+      </div>
       <q-list separator>
         <q-item v-for="ing in scaledIngredients" :key="ing.id" class="q-px-none">
-          <q-item-section>
-            <q-item-label>
+          <!-- Prep checkbox (F28) -->
+          <q-item-section side top>
+            <q-checkbox
+              :model-value="preppedIds.includes(ing.id)"
+              color="positive"
+              dense
+              @update:model-value="togglePrepped(ing.id)"
+            />
+          </q-item-section>
+
+          <q-item-section :class="preppedIds.includes(ing.id) ? 'text-grey-4' : ''">
+            <q-item-label
+              :style="preppedIds.includes(ing.id) ? 'text-decoration: line-through' : ''"
+            >
               <span class="text-weight-medium">{{ ing.display }}</span>
               <span :class="appliedSwaps[ing.id] ? 'text-accent text-weight-medium' : ''">
                 {{ appliedSwaps[ing.id]?.name ?? ing.name }}
@@ -149,6 +216,10 @@
             <q-item-label v-if="ing.warn_linear" caption class="text-orange-8">
               may not scale linearly
             </q-item-label>
+            <!-- Where to find it (F27) -->
+            <q-item-label v-if="ing.where_to_find" caption class="text-grey-5">
+              <q-icon name="store" size="12px" /> {{ ing.where_to_find }}
+            </q-item-label>
           </q-item-section>
 
           <!-- Swap icon (F09) -->
@@ -166,6 +237,18 @@
         </q-item>
       </q-list>
 
+      <!-- Add missing to grocery list (F29) -->
+      <q-btn
+        v-if="matchResult && matchResult.missing_names.length > 0"
+        flat
+        no-caps
+        icon="add_shopping_cart"
+        color="grey-7"
+        label="Add missing to grocery list"
+        class="q-mt-sm full-width"
+        @click="addMissingToGrocery"
+      />
+
       <q-separator class="q-my-md" />
 
       <!-- Steps -->
@@ -175,15 +258,37 @@
         <div class="text-body1 col">{{ step.body }}</div>
       </div>
 
-      <!-- Source -->
+      <!-- Action row -->
       <q-separator class="q-my-md" />
-      <div class="text-caption text-grey-6">
-        Regional attribution is approximate.
-        <span v-if="variant.source_url">
-          <a :href="variant.source_url" target="_blank" rel="noopener">Source</a>
-        </span>
+      <div class="row q-gutter-sm">
+        <q-btn
+          flat
+          no-caps
+          icon="restaurant"
+          color="primary"
+          label="Log a cook"
+          class="col"
+          @click="openLogDialog"
+        />
+        <q-btn
+          flat
+          no-caps
+          :icon="noteBody ? 'edit_note' : 'note_add'"
+          color="grey-7"
+          :label="noteBody ? 'Edit note' : 'Add note'"
+          class="col"
+          @click="openNoteDialog"
+        />
+        <q-btn flat no-caps icon="download" color="grey-7" label="Export" @click="exportJson" />
+      </div>
+
+      <!-- Attribution (F25) -->
+      <div class="text-caption text-grey-5 q-mt-md">
+        Regional attribution is approximate where cultures overlap.
       </div>
     </template>
+
+    <!-- ── Dialogs ─────────────────────────────────────────────────────────── -->
 
     <!-- Swap dialog (F09) -->
     <q-dialog v-model="swapDialog.open" position="bottom">
@@ -217,20 +322,101 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <!-- Log cook dialog (F33) -->
+    <q-dialog v-model="logDialog.open" position="bottom">
+      <q-card style="width: 100%; max-width: 480px">
+        <q-card-section>
+          <div class="text-h6">Log a cook</div>
+        </q-card-section>
+        <q-card-section class="q-pt-none">
+          <q-input
+            v-model="logDialog.date"
+            outlined
+            dense
+            label="Date"
+            type="date"
+            class="q-mb-sm"
+          />
+          <div class="q-mb-sm">
+            <div class="text-caption text-grey-6 q-mb-xs">Rating (optional)</div>
+            <q-rating v-model="logDialog.rating" size="sm" color="warning" :max="5" />
+          </div>
+          <q-input
+            v-model="logDialog.note"
+            outlined
+            dense
+            label="Note (optional)"
+            type="textarea"
+            autogrow
+          />
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat label="Cancel" v-close-popup />
+          <q-btn flat label="Save" color="primary" @click="void saveLog()" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Notes dialog (F32) -->
+    <q-dialog v-model="noteDialog.open" position="bottom">
+      <q-card style="width: 100%; max-width: 480px">
+        <q-card-section>
+          <div class="text-h6">Your note</div>
+        </q-card-section>
+        <q-card-section class="q-pt-none">
+          <q-input
+            v-model="noteDialog.text"
+            outlined
+            type="textarea"
+            autogrow
+            label="Note"
+            hint="Shown at the top next time you open this recipe"
+          />
+        </q-card-section>
+        <q-card-actions>
+          <q-btn
+            v-if="noteId"
+            flat
+            label="Delete"
+            color="negative"
+            @click="void deleteNoteAndClose()"
+          />
+          <q-space />
+          <q-btn flat label="Cancel" v-close-popup />
+          <q-btn flat label="Save" color="primary" @click="void saveNoteAndClose()" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, reactive, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
 import { useMatchStore } from '@/stores/matchStore'
+import { useGroceryStore } from '@/stores/groceryStore'
+import { useFavorites } from '@/composables/useFavorites'
+import { useCookedLog } from '@/composables/useCookedLog'
+import { useVariantNotes } from '@/composables/useVariantNotes'
 import { scaleIngredient } from '@/composables/useServingsScaler'
 import type { ScalableIngredient, ScaledIngredient } from '@/composables/useServingsScaler'
 
-type FullScaledIngredient = ScaledIngredient & { prep_note: string | null; optional: boolean }
+type FullScaledIngredient = ScaledIngredient & {
+  prep_note: string | null
+  optional: boolean
+  where_to_find: string | null
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
+
+interface VariantIngredient extends ScalableIngredient {
+  prep_note: string | null
+  optional: boolean
+  where_to_find: string | null
+}
 
 interface VariantDetail {
   id: string
@@ -243,7 +429,7 @@ interface VariantDetail {
   technique: string | null
   status: string
   source_url: string | null
-  ingredients: (ScalableIngredient & { prep_note: string | null; optional: boolean })[]
+  ingredients: VariantIngredient[]
   steps: { step_order: number; body: string }[]
 }
 
@@ -267,11 +453,17 @@ interface AppliedSwap {
   ratio: number | null
 }
 
-// ── Route ─────────────────────────────────────────────────────────────────────
+// ── Setup ─────────────────────────────────────────────────────────────────────
 
+const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 const matchStore = useMatchStore()
+const grocery = useGroceryStore()
+
+const { isFav, fetchFav, toggleFav } = useFavorites()
+const { lastCook, fetchLastCook, logCook } = useCookedLog()
+const { noteBody, noteId, fetchNote, saveNote, deleteNote } = useVariantNotes()
 
 const variantId = computed(() => route.params['id'] as string)
 
@@ -291,16 +483,34 @@ const swapDialog = reactive({
   options: [] as SwapOption[],
 })
 
+// Prep checklist (F28) — resets on variant load
+const preppedIds = ref<string[]>([])
+const anyPrepped = computed(() => preppedIds.value.length > 0)
+
+function togglePrepped(id: string): void {
+  const idx = preppedIds.value.indexOf(id)
+  if (idx === -1) preppedIds.value.push(id)
+  else preppedIds.value.splice(idx, 1)
+}
+
+// Log cook dialog (F33)
+const logDialog = reactive({
+  open: false,
+  date: new Date().toISOString().slice(0, 10),
+  rating: 0,
+  note: '',
+})
+
+// Notes dialog (F32)
+const noteDialog = reactive({ open: false, text: '' })
+
 // ── Scaling (F08) ─────────────────────────────────────────────────────────────
 
 const targetServings = ref(4)
-
 const multiplier = computed(() =>
   variant.value ? targetServings.value / variant.value.base_servings : 1,
 )
-
 const outOfLinearRange = computed(() => multiplier.value < 0.5 || multiplier.value > 2)
-
 function increment(): void {
   targetServings.value++
 }
@@ -308,18 +518,18 @@ function decrement(): void {
   if (targetServings.value > 1) targetServings.value--
 }
 
-// Apply swap before scaling (F09.4)
 const scaledIngredients = computed((): FullScaledIngredient[] => {
   if (!variant.value) return []
   return variant.value.ingredients.map((ing) => {
     const swap = appliedSwaps[ing.id]
     const effective =
       swap && swap.ratio != null && ing.qty != null ? { ...ing, qty: ing.qty * swap.ratio } : ing
-    return scaleIngredient(
-      effective,
-      multiplier.value,
-      outOfLinearRange.value,
-    ) as FullScaledIngredient
+    return {
+      ...(scaleIngredient(effective, multiplier.value, outOfLinearRange.value) as ScaledIngredient),
+      prep_note: ing.prep_note,
+      optional: ing.optional,
+      where_to_find: ing.where_to_find,
+    }
   })
 })
 
@@ -382,6 +592,67 @@ function qualityColor(q: string): string {
   return q === 'exact' ? 'positive' : q === 'good' ? 'primary' : 'warning'
 }
 
+// ── Grocery list (F29) ───────────────────────────────────────────────────────
+
+function addMissingToGrocery(): void {
+  if (!matchResult.value || !variant.value) return
+  grocery.addMany(matchResult.value.missing_names, variant.value.title)
+  $q.notify({ type: 'positive', message: 'Added to grocery list', icon: 'add_shopping_cart' })
+}
+
+// ── Cooked log actions (F33) ─────────────────────────────────────────────────
+
+function openLogDialog(): void {
+  logDialog.date = new Date().toISOString().slice(0, 10)
+  logDialog.rating = 0
+  logDialog.note = ''
+  logDialog.open = true
+}
+
+async function saveLog(): Promise<void> {
+  const ok = await logCook(
+    variantId.value,
+    logDialog.date,
+    logDialog.rating || null,
+    logDialog.note,
+  )
+  if (ok) {
+    logDialog.open = false
+    $q.notify({ type: 'positive', message: 'Cook logged!' })
+  }
+}
+
+// ── Notes actions (F32) ──────────────────────────────────────────────────────
+
+function openNoteDialog(): void {
+  noteDialog.text = noteBody.value ?? ''
+  noteDialog.open = true
+}
+
+async function saveNoteAndClose(): Promise<void> {
+  if (!noteDialog.text.trim()) return
+  await saveNote(variantId.value, noteDialog.text.trim())
+  noteDialog.open = false
+}
+
+async function deleteNoteAndClose(): Promise<void> {
+  await deleteNote()
+  noteDialog.open = false
+}
+
+// ── JSON export (F36) ────────────────────────────────────────────────────────
+
+function exportJson(): void {
+  if (!variant.value) return
+  const blob = new Blob([JSON.stringify(variant.value, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${variant.value.title.replace(/\s+/g, '_')}.json`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 // ── Data loading ──────────────────────────────────────────────────────────────
 
 async function loadVariant(id: string): Promise<void> {
@@ -389,6 +660,7 @@ async function loadVariant(id: string): Promise<void> {
   error.value = null
   variant.value = null
   siblings.value = []
+  preppedIds.value = []
   Object.keys(swapsMap).forEach((k) => {
     delete swapsMap[k]
   })
@@ -405,7 +677,7 @@ async function loadVariant(id: string): Promise<void> {
       grp:groups!group_id ( name ),
       variant_ingredients (
         id, qty, unit, prep_note, role, optional, scalable,
-        ingredient:ingredient_master!ingredient_id ( id, name )
+        ingredient:ingredient_master!ingredient_id ( id, name, where_to_find )
       ),
       steps ( step_order, body )
     `,
@@ -432,18 +704,18 @@ async function loadVariant(id: string): Promise<void> {
     role: string
     optional: boolean
     scalable: boolean
-    ingredient: { id: string; name: string } | null
+    ingredient: { id: string; name: string; where_to_find: string | null } | null
   }
   type RawStep = { step_order: number; body: string }
 
   const rawIngredients = (raw['variant_ingredients'] as RawVI[]) ?? []
-  const rawSteps = (raw['steps'] as RawStep[]) ?? []
 
-  const ingredients = rawIngredients
+  const ingredients: VariantIngredient[] = rawIngredients
     .filter((vi) => vi.ingredient !== null)
     .map((vi) => ({
       id: vi.ingredient!.id,
       name: vi.ingredient!.name,
+      where_to_find: vi.ingredient!.where_to_find,
       role: vi.role as ScalableIngredient['role'],
       qty: vi.qty,
       unit: vi.unit,
@@ -464,7 +736,7 @@ async function loadVariant(id: string): Promise<void> {
     status: data.status,
     source_url: data.source_url,
     ingredients,
-    steps: [...rawSteps].sort((a, b) => a.step_order - b.step_order),
+    steps: [...((raw['steps'] as RawStep[]) ?? [])].sort((a, b) => a.step_order - b.step_order),
   }
 
   targetServings.value = data.base_servings
@@ -472,6 +744,9 @@ async function loadVariant(id: string): Promise<void> {
   await Promise.all([
     dish?.id ? loadSiblings(dish.id) : Promise.resolve(),
     ingredients.length > 0 ? loadSwaps(ingredients.map((i) => i.id)) : Promise.resolve(),
+    fetchFav(id),
+    fetchLastCook(id),
+    fetchNote(id),
   ])
 }
 
@@ -481,7 +756,6 @@ async function loadSiblings(dishId: string): Promise<void> {
     .select('id, title, grp:groups!group_id(name)')
     .eq('dish_id', dishId)
     .order('title')
-
   siblings.value = ((data ?? []) as Record<string, unknown>[]).map((v) => ({
     id: v['id'] as string,
     title: v['title'] as string,
@@ -497,7 +771,6 @@ async function loadSwaps(ingredientIds: string[]): Promise<void> {
     )
     .in('ingredient_id', ingredientIds)
     .in('quality', ['exact', 'good', 'acceptable'])
-
   for (const row of (data ?? []) as Record<string, unknown>[]) {
     const sub = row['sub'] as { name: string } | null
     if (!sub) continue
@@ -513,10 +786,8 @@ async function loadSwaps(ingredientIds: string[]): Promise<void> {
   }
 }
 
-// Watch route param — reuses component, re-fetches data (F07.3: no page reload)
 watch(variantId, (newId) => {
   if (newId) void loadVariant(newId)
 })
-
 onMounted(() => void loadVariant(variantId.value))
 </script>

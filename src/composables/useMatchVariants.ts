@@ -14,6 +14,9 @@ export interface MatchResult {
   status: string
   have_main: number
   total_main: number
+  pantry_hits: number
+  time_mins: number | null
+  technique: string | null
 }
 
 export interface MatchBuckets {

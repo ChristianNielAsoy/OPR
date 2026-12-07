@@ -4,7 +4,18 @@
       <q-toolbar>
         <q-btn v-if="showBack" flat dense round icon="arrow_back" @click="$router.back()" />
         <q-toolbar-title class="text-weight-bold">CHEF</q-toolbar-title>
-        <q-btn v-if="showAddBtn" flat round dense icon="add" @click="$router.push('/add')" />
+        <!-- Grocery list badge -->
+        <q-btn
+          v-if="showNavBtn"
+          flat
+          round
+          dense
+          icon="shopping_cart"
+          @click="$router.push('/grocery')"
+        >
+          <q-badge v-if="groceryCount > 0" color="negative" floating>{{ groceryCount }}</q-badge>
+        </q-btn>
+        <q-btn v-if="showNavBtn" flat round dense icon="add" @click="$router.push('/add')" />
       </q-toolbar>
     </q-header>
 
@@ -12,7 +23,6 @@
       <router-view />
     </q-page-container>
 
-    <!-- Bottom nav — only on root pages, not on results/variant detail -->
     <q-footer v-if="showNav" bordered class="bg-white">
       <q-tabs
         :model-value="activeTab"
@@ -22,6 +32,14 @@
       >
         <q-route-tab name="pantry" icon="kitchen" label="Pantry" to="/" exact />
         <q-route-tab name="search" icon="search" label="Search" to="/search" exact />
+        <q-route-tab
+          name="favorites"
+          icon="favorite_border"
+          label="Favorites"
+          to="/favorites"
+          exact
+        />
+        <q-route-tab name="groups" icon="groups" label="Groups" to="/groups" exact />
       </q-tabs>
     </q-footer>
   </q-layout>
@@ -30,13 +48,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useGroceryStore } from '@/stores/groceryStore'
 
 const route = useRoute()
+const grocery = useGroceryStore()
 
-const ROOT_PATHS = ['/', '/search']
+const ROOT_PATHS = ['/', '/search', '/favorites', '/groups']
 
 const showBack = computed(() => !ROOT_PATHS.includes(route.path))
 const showNav = computed(() => ROOT_PATHS.includes(route.path))
-const showAddBtn = computed(() => ROOT_PATHS.includes(route.path))
-const activeTab = computed(() => (route.path === '/search' ? 'search' : 'pantry'))
+const showNavBtn = computed(() => ROOT_PATHS.includes(route.path))
+const activeTab = computed(() => {
+  if (route.path === '/search') return 'search'
+  if (route.path === '/favorites') return 'favorites'
+  if (route.path === '/groups') return 'groups'
+  return 'pantry'
+})
+const groceryCount = computed(() => grocery.items.length)
 </script>
