@@ -43,6 +43,14 @@
           <q-icon name="local_fire_department" size="14px" /> {{ variant.technique }}
         </span>
         <q-badge :color="statusColor" class="text-capitalize">{{ variant.status }}</q-badge>
+        <!-- Authenticity label (F34) — only shown when non-traditional -->
+        <q-badge
+          v-if="variant.authenticity && variant.authenticity !== 'traditional'"
+          color="grey-3"
+          text-color="grey-7"
+          class="text-capitalize"
+          >{{ variant.authenticity }}</q-badge
+        >
         <!-- Favorite toggle (F31) -->
         <q-btn
           flat
@@ -96,17 +104,21 @@
           <div class="text-body2 q-mt-xs">
             Have {{ haveCount }} of {{ totalRequired }} required ingredients
           </div>
+          <!-- Missing chips — clickable to add to pantry (F17) -->
           <div v-if="matchResult.missing_names.length > 0" class="q-mt-xs">
             <span class="text-caption text-grey-7">Missing: </span>
             <q-chip
               v-for="name in matchResult.missing_names"
               :key="name"
               dense
+              clickable
               color="negative"
               text-color="white"
               size="sm"
-              >{{ name }}</q-chip
+              @click="void addMissingToPantry(name)"
             >
+              <q-icon name="add_circle" size="12px" class="q-mr-xs" />{{ name }}
+            </q-chip>
           </div>
           <div v-if="matchResult.swap_names.length > 0" class="q-mt-xs">
             <span class="text-caption text-grey-7">Swaps used: </span>
@@ -154,7 +166,7 @@
         Salt, spices, and cook time may not scale linearly at this ratio.
       </q-banner>
 
-      <!-- Ingredients (F08 + F09 + F28 prep checklist) -->
+      <!-- Ingredients (F08 + F09 + F28) -->
       <div class="row items-center q-mb-sm">
         <div class="text-subtitle1 text-weight-medium col">Ingredients</div>
         <q-btn
@@ -197,6 +209,15 @@
                 size="xs"
                 >swap</q-badge
               >
+              <!-- Saved swap indicator (F30) -->
+              <q-badge
+                v-if="appliedSwaps[ing.id] && savedSwaps[ing.id] === appliedSwaps[ing.id]?.id"
+                color="primary"
+                text-color="white"
+                class="q-ml-xs"
+                size="xs"
+                ><q-icon name="bookmark" size="10px"
+              /></q-badge>
               <q-badge v-if="ing.optional" color="grey-4" text-color="grey-8" class="q-ml-xs"
                 >optional</q-badge
               >
@@ -286,24 +307,52 @@
       <div class="text-caption text-grey-5 q-mt-md">
         Regional attribution is approximate where cultures overlap.
       </div>
+
+      <!-- Similar recipes (F23) -->
+      <div v-if="similarVariants.length > 0" class="q-mt-lg">
+        <div class="text-subtitle2 q-mb-sm">More like this</div>
+        <q-card
+          v-for="sv in similarVariants"
+          :key="sv.id"
+          flat
+          bordered
+          clickable
+          class="q-mb-sm cursor-pointer"
+          @click="goToVariant(sv.id)"
+        >
+          <q-card-section class="q-py-sm">
+            <div class="row items-center justify-between no-wrap">
+              <div class="col">
+                <div class="text-weight-medium">{{ sv.dish_name }}</div>
+                <div class="text-caption text-grey-6">{{ sv.title }}</div>
+              </div>
+              <q-chip dense color="grey-2" text-color="grey-7" size="sm">
+                {{ sv.overlap }} shared
+              </q-chip>
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
     </template>
 
     <!-- ── Dialogs ─────────────────────────────────────────────────────────── -->
 
-    <!-- Swap dialog (F09) -->
+    <!-- Swap dialog (F09 + F30 saved swaps) -->
     <q-dialog v-model="swapDialog.open" position="bottom">
       <q-card style="width: 100%; border-radius: 16px 16px 0 0">
         <q-card-section class="q-pb-sm">
           <div class="text-h6">Swap {{ swapDialog.ingredientName }}</div>
-          <div class="text-caption text-grey-6">Choose a substitute</div>
+          <div class="text-caption text-grey-6">Tap to use · bookmark to save as default (F30)</div>
         </q-card-section>
         <q-list separator>
           <q-item
             v-for="opt in swapDialog.options"
             :key="opt.substitute_id"
             clickable
-            v-close-popup
-            @click="applySwap(swapDialog.ingredientId, opt)"
+            @click="
+              applySwap(swapDialog.ingredientId, opt)
+              swapDialog.open = false
+            "
           >
             <q-item-section>
               <q-item-label class="text-weight-medium">{{ opt.substitute_name }}</q-item-label>
@@ -313,7 +362,24 @@
               </q-item-label>
             </q-item-section>
             <q-item-section side>
-              <q-badge :color="qualityColor(opt.quality)" :label="opt.quality" />
+              <div class="column items-end q-gutter-xs">
+                <q-badge :color="qualityColor(opt.quality)" :label="opt.quality" />
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="xs"
+                  :icon="
+                    savedSwaps[swapDialog.ingredientId] === opt.substitute_id
+                      ? 'bookmark'
+                      : 'bookmark_border'
+                  "
+                  :color="
+                    savedSwaps[swapDialog.ingredientId] === opt.substitute_id ? 'primary' : 'grey-5'
+                  "
+                  @click.stop="void toggleSavedSwap(swapDialog.ingredientId, opt)"
+                />
+              </div>
             </q-item-section>
           </q-item>
         </q-list>
@@ -398,11 +464,14 @@ import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
 import { useMatchStore } from '@/stores/matchStore'
 import { useGroceryStore } from '@/stores/groceryStore'
+import { usePantryStore } from '@/stores/pantryStore'
 import { useFavorites } from '@/composables/useFavorites'
 import { useCookedLog } from '@/composables/useCookedLog'
 import { useVariantNotes } from '@/composables/useVariantNotes'
+import { useSavedSwaps } from '@/composables/useSavedSwaps'
 import { scaleIngredient } from '@/composables/useServingsScaler'
 import type { ScalableIngredient, ScaledIngredient } from '@/composables/useServingsScaler'
+import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
 
 type FullScaledIngredient = ScaledIngredient & {
   prep_note: string | null
@@ -428,6 +497,7 @@ interface VariantDetail {
   time_mins: number | null
   technique: string | null
   status: string
+  authenticity: string | null
   source_url: string | null
   ingredients: VariantIngredient[]
   steps: { step_order: number; body: string }[]
@@ -453,6 +523,13 @@ interface AppliedSwap {
   ratio: number | null
 }
 
+interface SimilarVariant {
+  id: string
+  title: string
+  dish_name: string
+  overlap: number
+}
+
 // ── Setup ─────────────────────────────────────────────────────────────────────
 
 const $q = useQuasar()
@@ -460,10 +537,12 @@ const route = useRoute()
 const router = useRouter()
 const matchStore = useMatchStore()
 const grocery = useGroceryStore()
+const pantry = usePantryStore()
 
 const { isFav, fetchFav, toggleFav } = useFavorites()
 const { lastCook, fetchLastCook, logCook } = useCookedLog()
 const { noteBody, noteId, fetchNote, saveNote, deleteNote } = useVariantNotes()
+const { savedSwaps, fetchSavedSwaps, saveSwap, removeSavedSwap } = useSavedSwaps()
 
 const variantId = computed(() => route.params['id'] as string)
 
@@ -473,6 +552,7 @@ const variant = ref<VariantDetail | null>(null)
 const siblings = ref<Sibling[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
+const similarVariants = ref<SimilarVariant[]>([])
 
 const swapsMap = reactive<Record<string, SwapOption[]>>({})
 const appliedSwaps = reactive<Record<string, AppliedSwap>>({})
@@ -563,7 +643,11 @@ function switchVariant(id: string): void {
   if (id !== variantId.value) void router.replace(`/variant/${id}`)
 }
 
-// ── Swap helpers (F09) ───────────────────────────────────────────────────────
+function goToVariant(id: string): void {
+  void router.push(`/variant/${id}`)
+}
+
+// ── Swap helpers (F09 + F30) ─────────────────────────────────────────────────
 
 function hasSwaps(id: string): boolean {
   return (swapsMap[id]?.length ?? 0) > 0
@@ -590,6 +674,28 @@ function undoSwap(ingredientId: string): void {
 
 function qualityColor(q: string): string {
   return q === 'exact' ? 'positive' : q === 'good' ? 'primary' : 'warning'
+}
+
+async function toggleSavedSwap(ingredientId: string, opt: SwapOption): Promise<void> {
+  if (savedSwaps.value[ingredientId] === opt.substitute_id) {
+    await removeSavedSwap(ingredientId)
+  } else {
+    await saveSwap(ingredientId, opt.substitute_id)
+    $q.notify({
+      type: 'positive',
+      message: `${opt.substitute_name} saved as default`,
+      icon: 'bookmark',
+    })
+  }
+}
+
+// ── "I have it" — add missing ingredient to pantry (F17) ─────────────────────
+
+async function addMissingToPantry(name: string): Promise<void> {
+  const ing = variant.value?.ingredients.find((i) => i.name === name)
+  if (!ing) return
+  await pantry.addItem({ id: ing.id, name: ing.name } as IngredientSearchResult)
+  $q.notify({ type: 'positive', message: `${name} added to pantry`, icon: 'check' })
 }
 
 // ── Grocery list (F29) ───────────────────────────────────────────────────────
@@ -653,6 +759,45 @@ function exportJson(): void {
   URL.revokeObjectURL(url)
 }
 
+// ── Similar recipes (F23) ────────────────────────────────────────────────────
+
+async function loadSimilar(id: string, ingredientIds: string[]): Promise<void> {
+  if (ingredientIds.length < 2) return
+  const { data: hits } = await supabase
+    .from('variant_ingredients')
+    .select('variant_id')
+    .in('ingredient_id', ingredientIds)
+    .neq('variant_id', id)
+  if (!hits?.length) return
+  const counts: Record<string, number> = {}
+  for (const h of hits as { variant_id: string }[]) {
+    counts[h.variant_id] = (counts[h.variant_id] ?? 0) + 1
+  }
+  const topIds = Object.entries(counts)
+    .filter(([, n]) => n >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([vid]) => vid)
+  if (!topIds.length) return
+  const { data: varData } = await supabase
+    .from('variants')
+    .select('id, title, dish:dishes!dish_id(name)')
+    .in('id', topIds)
+  similarVariants.value = topIds
+    .map((vid) => {
+      const v = (varData ?? []).find((r) => (r as { id: string }).id === vid) as
+        Record<string, unknown> | undefined
+      if (!v) return null
+      return {
+        id: vid,
+        title: v['title'] as string,
+        dish_name: (v['dish'] as { name: string } | null)?.name ?? '',
+        overlap: counts[vid]!,
+      }
+    })
+    .filter(Boolean) as SimilarVariant[]
+}
+
 // ── Data loading ──────────────────────────────────────────────────────────────
 
 async function loadVariant(id: string): Promise<void> {
@@ -661,6 +806,7 @@ async function loadVariant(id: string): Promise<void> {
   variant.value = null
   siblings.value = []
   preppedIds.value = []
+  similarVariants.value = []
   Object.keys(swapsMap).forEach((k) => {
     delete swapsMap[k]
   })
@@ -672,7 +818,7 @@ async function loadVariant(id: string): Promise<void> {
     .from('variants')
     .select(
       `
-      id, title, base_servings, time_mins, technique, status, source_url,
+      id, title, base_servings, time_mins, technique, status, authenticity, source_url,
       dish:dishes!dish_id ( id, name ),
       grp:groups!group_id ( name ),
       variant_ingredients (
@@ -734,6 +880,7 @@ async function loadVariant(id: string): Promise<void> {
     time_mins: data.time_mins,
     technique: data.technique,
     status: data.status,
+    authenticity: data.authenticity as string | null,
     source_url: data.source_url,
     ingredients,
     steps: [...((raw['steps'] as RawStep[]) ?? [])].sort((a, b) => a.step_order - b.step_order),
@@ -741,13 +888,26 @@ async function loadVariant(id: string): Promise<void> {
 
   targetServings.value = data.base_servings
 
+  const ingredientIds = ingredients.map((i) => i.id)
+
   await Promise.all([
     dish?.id ? loadSiblings(dish.id) : Promise.resolve(),
-    ingredients.length > 0 ? loadSwaps(ingredients.map((i) => i.id)) : Promise.resolve(),
+    ingredientIds.length > 0 ? loadSwaps(ingredientIds) : Promise.resolve(),
     fetchFav(id),
     fetchLastCook(id),
     fetchNote(id),
+    ingredientIds.length > 0 ? fetchSavedSwaps(ingredientIds) : Promise.resolve(),
+    loadSimilar(id, ingredientIds),
   ])
+
+  // Auto-apply saved swaps after both swapsMap and savedSwaps are ready (F30)
+  for (const ing of ingredients) {
+    const savedSubId = savedSwaps.value[ing.id]
+    if (savedSubId) {
+      const opt = (swapsMap[ing.id] ?? []).find((o) => o.substitute_id === savedSubId)
+      if (opt) applySwap(ing.id, opt)
+    }
+  }
 }
 
 async function loadSiblings(dishId: string): Promise<void> {

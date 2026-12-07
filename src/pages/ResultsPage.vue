@@ -90,6 +90,17 @@
         </div>
       </div>
 
+      <!-- Buy 1, unlock more (F18) -->
+      <q-banner
+        v-if="buyOneUnlock && !hasFilters"
+        class="bg-indigo-1 text-indigo-9 rounded-borders q-mb-md"
+        dense
+      >
+        <template #avatar><q-icon name="lightbulb" color="indigo-5" /></template>
+        Add <strong>{{ buyOneUnlock.name }}</strong> to unlock {{ buyOneUnlock.count }} more
+        recipe{{ buyOneUnlock.count !== 1 ? 's' : '' }}.
+      </q-banner>
+
       <!-- Cook Now -->
       <BucketSection
         v-if="filtered.cook_now.length > 0"
@@ -193,6 +204,18 @@ const techniqueOptions = computed(() => {
 const hasFilters = computed(
   () => filterGroup.value !== null || filterTechnique.value !== null || filterTime.value !== null,
 )
+
+// Buy 1, unlock more (F18) — which single missing ingredient appears in the most missing_few recipes
+const buyOneUnlock = computed(() => {
+  const counts: Record<string, number> = {}
+  for (const card of buckets.value.missing_few) {
+    for (const name of card.missing_names) {
+      counts[name] = (counts[name] ?? 0) + 1
+    }
+  }
+  const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
+  return best && best[1] >= 2 ? { name: best[0], count: best[1] } : null
+})
 
 function passesFilter(card: MatchResult): boolean {
   if (filterGroup.value && card.group_name !== filterGroup.value) return false
