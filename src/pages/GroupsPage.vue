@@ -53,6 +53,14 @@
                       <q-icon name="restaurant" size="12px" /> cooked {{ g.cooked_count }}x
                     </span>
                   </div>
+                  <!-- Cook-the-region progress (F49) -->
+                  <q-linear-progress
+                    v-if="g.cooked_count > 0"
+                    :value="g.cooked_count / g.variant_count"
+                    color="positive"
+                    size="3px"
+                    class="q-mt-xs"
+                  />
                 </div>
                 <q-icon name="chevron_right" color="grey-5" />
               </div>

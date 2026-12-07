@@ -285,9 +285,18 @@
         <q-btn
           flat
           no-caps
-          icon="restaurant"
+          icon="menu_book"
           color="primary"
-          label="Log a cook"
+          label="Cook"
+          class="col"
+          @click="enterCookMode"
+        />
+        <q-btn
+          flat
+          no-caps
+          icon="restaurant"
+          color="grey-7"
+          label="Log cook"
           class="col"
           @click="openLogDialog"
         />
@@ -296,11 +305,20 @@
           no-caps
           :icon="noteBody ? 'edit_note' : 'note_add'"
           color="grey-7"
-          :label="noteBody ? 'Edit note' : 'Add note'"
+          :label="noteBody ? 'Note' : 'Note'"
           class="col"
           @click="openNoteDialog"
         />
-        <q-btn flat no-caps icon="download" color="grey-7" label="Export" @click="exportJson" />
+        <q-btn-dropdown flat no-caps icon="download" color="grey-7" label="Export">
+          <q-list>
+            <q-item clickable v-close-popup @click="exportJson">
+              <q-item-section><q-item-label>JSON file</q-item-label></q-item-section>
+            </q-item>
+            <q-item clickable v-close-popup @click="exportMarkdown">
+              <q-item-section><q-item-label>Markdown (copy)</q-item-label></q-item-section>
+            </q-item>
+          </q-list>
+        </q-btn-dropdown>
       </div>
 
       <!-- Attribution (F25) -->
@@ -337,6 +355,58 @@
         </q-card>
       </div>
     </template>
+
+    <!-- Cook mode overlay (F39) -->
+    <div
+      v-if="cookMode && variant"
+      class="fixed-full column items-center justify-center bg-white q-pa-xl"
+      style="z-index: 100"
+    >
+      <div class="text-caption text-grey-6 q-mb-sm">
+        Step {{ currentStep + 1 }} of {{ variant.steps.length }}
+      </div>
+      <q-linear-progress
+        :value="(currentStep + 1) / variant.steps.length"
+        color="primary"
+        size="6px"
+        class="q-mb-xl"
+        style="max-width: 480px; width: 100%"
+      />
+      <div class="text-h5 text-center q-mb-xl" style="max-width: 600px">
+        {{ variant.steps[currentStep]?.body }}
+      </div>
+      <div class="row q-gutter-md">
+        <q-btn v-if="currentStep > 0" flat icon="arrow_back" label="Prev" @click="currentStep--" />
+        <q-btn
+          v-if="currentStep < variant.steps.length - 1"
+          unelevated
+          color="primary"
+          icon-right="arrow_forward"
+          label="Next step"
+          @click="currentStep++"
+        />
+        <q-btn
+          v-else
+          unelevated
+          color="positive"
+          icon="check_circle"
+          label="All done!"
+          @click="
+            cookMode = false
+            openLogDialog()
+          "
+        />
+      </div>
+      <q-btn
+        flat
+        dense
+        size="sm"
+        color="grey-5"
+        label="Exit cook mode"
+        class="q-mt-xl"
+        @click="cookMode = false"
+      />
+    </div>
 
     <!-- ── Dialogs ─────────────────────────────────────────────────────────── -->
 
@@ -588,6 +658,15 @@ const logDialog = reactive({
 // Notes dialog (F32)
 const noteDialog = reactive({ open: false, text: '' })
 
+// Cook mode (F39)
+const cookMode = ref(false)
+const currentStep = ref(0)
+
+function enterCookMode(): void {
+  currentStep.value = 0
+  cookMode.value = true
+}
+
 // ── Scaling (F08) ─────────────────────────────────────────────────────────────
 
 const targetServings = ref(4)
@@ -761,6 +840,40 @@ function exportJson(): void {
   a.download = `${variant.value.title.replace(/\s+/g, '_')}.json`
   a.click()
   URL.revokeObjectURL(url)
+}
+
+function exportMarkdown(): void {
+  if (!variant.value) return
+  const v = variant.value
+  const meta = [
+    v.group_name ? `**Group:** ${v.group_name}` : '',
+    v.time_mins ? `**Time:** ${v.time_mins} min` : '',
+    v.technique ? `**Technique:** ${v.technique}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const ings = scaledIngredients.value.map((ing) => {
+    const name = appliedSwaps[ing.id] ? `~~${ing.name}~~ → ${appliedSwaps[ing.id]!.name}` : ing.name
+    return `- ${ing.display} ${name}${ing.prep_note ? `, ${ing.prep_note}` : ''}`
+  })
+  const steps = v.steps.map((s, i) => `${i + 1}. ${s.body}`)
+  const lines = [
+    `# ${v.dish_name}: ${v.title}`,
+    '',
+    ...(meta ? [meta, ''] : []),
+    `**Servings:** ${targetServings.value}`,
+    '',
+    '## Ingredients',
+    '',
+    ...ings,
+    '',
+    '## Steps',
+    '',
+    ...steps,
+  ]
+  void navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    $q.notify({ type: 'positive', message: 'Copied as Markdown', icon: 'content_copy' })
+  })
 }
 
 // ── Similar recipes (F23) ────────────────────────────────────────────────────
