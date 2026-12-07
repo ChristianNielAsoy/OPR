@@ -1,7 +1,7 @@
 # CHEF: Filipino Regional Recipe App
 
 Personal, single-user app (Quasar web + Capacitor mobile, Supabase backend).
-Recipes are organized as **dish → regional/ethnic variant**. Core goal: *cook from what I have, and explore other regions' cooking.*
+Recipes are organized as **dish → regional/ethnic variant**. Core goal: _cook from what I have, and explore other regions' cooking._
 
 > Estimates are rough (part-time ≈ 15 hrs/week, 1 dev-day ≈ 6 hrs, +20% buffer).
 > Mermaid diagrams render in GitHub, VS Code (Markdown Preview Mermaid Support), and Obsidian.
@@ -10,18 +10,18 @@ Recipes are organized as **dish → regional/ethnic variant**. Core goal: *cook 
 
 ## 1. Decisions
 
-| Area | Decision |
-|---|---|
-| Frontend | Quasar (Vue 3) for web, Capacitor for mobile |
-| Backend | Supabase (Postgres, Auth, RLS), migrations kept in repo via Supabase CLI |
-| Search | Postgres full-text search + `pg_trgm` (typo-tolerant) |
-| Map | Static simplified GeoJSON/TopoJSON in the app. DB stores associations only (no PostGIS) |
-| Locations | PSGC codes in an `areas` table, province level for MVP, town level later |
-| Groups | Luzon ethnolinguistic groups in a parent/child tree, loaded by tier |
-| Access | One Supabase Auth user, RLS on every table, `anon` key only in the app |
-| Offline | Read-only offline (PWA cache) in Phase 4. No offline writes |
-| Nutrition | PhilFCT (DOST-FNRI) first, USDA FoodData Central as fallback. Always labeled "estimated" |
-| Out of scope | History, vlogs, social sharing, multi-user, daily calorie tracking |
+| Area         | Decision                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| Frontend     | Quasar (Vue 3) for web, Capacitor for mobile                                             |
+| Backend      | Supabase (Postgres, Auth, RLS), migrations kept in repo via Supabase CLI                 |
+| Search       | Postgres full-text search + `pg_trgm` (typo-tolerant)                                    |
+| Map          | Static simplified GeoJSON/TopoJSON in the app. DB stores associations only (no PostGIS)  |
+| Locations    | PSGC codes in an `areas` table, province level for MVP, town level later                 |
+| Groups       | Luzon ethnolinguistic groups in a parent/child tree, loaded by tier                      |
+| Access       | One Supabase Auth user, RLS on every table, `anon` key only in the app                   |
+| Offline      | Read-only offline (PWA cache) in Phase 4. No offline writes                              |
+| Nutrition    | PhilFCT (DOST-FNRI) first, USDA FoodData Central as fallback. Always labeled "estimated" |
+| Out of scope | History, vlogs, social sharing, multi-user, daily calorie tracking                       |
 
 ---
 
@@ -50,13 +50,13 @@ gantt
     Offline, planner, cost, photo scan, voice :p4, after p3, 10w
 ```
 
-| Phase | Priority | Features | Dev-days | Part-time | Full-time |
-|---|---|---|---|---|---|
-| 1. MVP | Must | 13 | 37 | wks 1-15 | ~7 wks |
-| 2. Core+ | Should | 27 | 55 | wks 16-37 | ~11 wks |
-| 3. Extras | Could | 12 | 18 | wks 38-44 | ~4 wks |
-| 4. Nice-to-have | Later | 7 | ~25 | wks 45-54 | ~5 wks |
-| **Total** | | **59** | **~135** | **~54 wks** | **~27 wks** |
+| Phase           | Priority | Features | Dev-days | Part-time   | Full-time   |
+| --------------- | -------- | -------- | -------- | ----------- | ----------- |
+| 1. MVP          | Must     | 13       | 37       | wks 1-15    | ~7 wks      |
+| 2. Core+        | Should   | 27       | 55       | wks 16-37   | ~11 wks     |
+| 3. Extras       | Could    | 12       | 18       | wks 38-44   | ~4 wks      |
+| 4. Nice-to-have | Later    | 7        | ~25      | wks 45-54   | ~5 wks      |
+| **Total**       |          | **59**   | **~135** | **~54 wks** | **~27 wks** |
 
 Recommendation: ship Phase 1 alone first (~3.5 months part-time), cook from it for a few weeks, then decide what in Phase 2 you actually miss.
 
@@ -65,96 +65,97 @@ Recommendation: ship Phase 1 alone first (~3.5 months part-time), cook from it f
 ## 3. Feature list
 
 ### Phase 1: MVP (Must)
+
 Done when: pick ingredients, get ranked recipes from 30 seeded dishes, swap an item, scale servings, add your own recipe.
 
-| ID | Feature |
-|---|---|
-| F01 | Pantry matcher |
-| F02 | Cook now / Missing 1-2 / Needs a swap results |
+| ID  | Feature                                                |
+| --- | ------------------------------------------------------ |
+| F01 | Pantry matcher                                         |
+| F02 | Cook now / Missing 1-2 / Needs a swap results          |
 | F03 | Ingredient name matching (aliases, parent ingredients) |
-| F04 | Assumed staples |
-| F05 | "Why it matched" card |
-| F06 | Search by name |
-| F07 | Dish with regional variants |
-| F08 | Servings adjuster |
-| F09 | Ingredient swaps |
-| F10 | Swap-aware matching |
-| F11 | Add/edit/delete recipes |
-| F12 | Recipe status label (draft, sourced, tested) |
-| F13 | Starter recipe set (30 recipes, 5-6 Tier A groups) |
+| F04 | Assumed staples                                        |
+| F05 | "Why it matched" card                                  |
+| F06 | Search by name                                         |
+| F07 | Dish with regional variants                            |
+| F08 | Servings adjuster                                      |
+| F09 | Ingredient swaps                                       |
+| F10 | Swap-aware matching                                    |
+| F11 | Add/edit/delete recipes                                |
+| F12 | Recipe status label (draft, sourced, tested)           |
+| F13 | Starter recipe set (30 recipes, 5-6 Tier A groups)     |
 
 ### Phase 2: Core+ (Should)
 
 **2A. Smarter matching**
 
-| ID | Feature |
-|---|---|
+| ID  | Feature                                            |
+| --- | -------------------------------------------------- |
 | F14 | Pantry with quantities and expiry (use-it-up mode) |
-| F15 | Rank by pantry usage, not just percentage |
-| F16 | Cuisine-aware swaps |
-| F17 | "I have it" toggle per ingredient |
-| F18 | Buy 1, unlock more |
-| F19 | Same ingredients, different culture |
+| F15 | Rank by pantry usage, not just percentage          |
+| F16 | Cuisine-aware swaps                                |
+| F17 | "I have it" toggle per ingredient                  |
+| F18 | Buy 1, unlock more                                 |
+| F19 | Same ingredients, different culture                |
 
 **2B. Exploration**
 
-| ID | Feature |
-|---|---|
+| ID  | Feature                                            |
+| --- | -------------------------------------------------- |
 | F20 | Filters (category, group, technique, flavor, time) |
-| F21 | Group browse |
-| F22 | Try something new (groups you haven't cooked) |
-| F23 | Similar recipes |
-| F24 | Tier A/B/C group rollout |
-| F25 | Approximate-region note |
-| F26 | Signature ingredients per group |
-| F27 | "Where to find it" notes |
+| F21 | Group browse                                       |
+| F22 | Try something new (groups you haven't cooked)      |
+| F23 | Similar recipes                                    |
+| F24 | Tier A/B/C group rollout                           |
+| F25 | Approximate-region note                            |
+| F26 | Signature ingredients per group                    |
+| F27 | "Where to find it" notes                           |
 
 **2C. Cooking, personal cookbook, nutrition**
 
-| ID | Feature |
-|---|---|
-| F28 | Prep checklist |
-| F29 | Add missing to grocery list |
-| F30 | Saved personal swaps |
-| F31 | Favorites |
-| F32 | Notes (shown up front on next cook) |
-| F33 | Cooked log (date and rating) |
-| F34 | Authenticity label (traditional, adapted, my version) |
-| F35 | Source link |
-| F36 | JSON export/backup |
-| F37 | Import from link, text, or paste (saved as draft) |
+| ID  | Feature                                                                            |
+| --- | ---------------------------------------------------------------------------------- |
+| F28 | Prep checklist                                                                     |
+| F29 | Add missing to grocery list                                                        |
+| F30 | Saved personal swaps                                                               |
+| F31 | Favorites                                                                          |
+| F32 | Notes (shown up front on next cook)                                                |
+| F33 | Cooked log (date and rating)                                                       |
+| F34 | Authenticity label (traditional, adapted, my version)                              |
+| F35 | Source link                                                                        |
+| F36 | JSON export/backup                                                                 |
+| F37 | Import from link, text, or paste (saved as draft)                                  |
 | F57 | Nutrition per serving: calories, protein, carbs, fat, sodium (labeled "estimated") |
-| F58 | Nutrition filters ("under X kcal", "low sodium") and variant side-by-side compare |
-| F59 | Swap nutrition change ("swap adds ~40 kcal, -300 mg sodium per serving") |
+| F58 | Nutrition filters ("under X kcal", "low sodium") and variant side-by-side compare  |
+| F59 | Swap nutrition change ("swap adds ~40 kcal, -300 mg sodium per serving")           |
 
 ### Phase 3: Extras (Could)
 
-| ID | Feature |
-|---|---|
-| F38 | Province map (browse groups, dishes, variants) |
-| F39 | Cook mode (big text, screen on, timers) |
-| F40 | Grocery list from selected recipes |
-| F41 | Unit conversion |
-| F42 | Surprise me |
+| ID  | Feature                                                    |
+| --- | ---------------------------------------------------------- |
+| F38 | Province map (browse groups, dishes, variants)             |
+| F39 | Cook mode (big text, screen on, timers)                    |
+| F40 | Grocery list from selected recipes                         |
+| F41 | Unit conversion                                            |
+| F42 | Surprise me                                                |
 | F43 | Allergy/diet filters (no-pork, vegetarian, halal-friendly) |
-| F44 | Collections (Handaan, Merienda...) |
-| F45 | Recent and meal-type filters |
-| F46 | PDF/Markdown export |
-| F47 | Cultural context note (1-2 lines per variant) |
-| F48 | Budget/carinderia mode |
-| F49 | Cook-the-region progress |
+| F44 | Collections (Handaan, Merienda...)                         |
+| F45 | Recent and meal-type filters                               |
+| F46 | PDF/Markdown export                                        |
+| F47 | Cultural context note (1-2 lines per variant)              |
+| F48 | Budget/carinderia mode                                     |
+| F49 | Cook-the-region progress                                   |
 
 ### Phase 4: Nice-to-have (Later)
 
-| ID | Feature |
-|---|---|
-| F50 | Offline reading |
-| F51 | Weekly meal planner |
-| F52 | Cost per serving (PHP) |
+| ID  | Feature                         |
+| --- | ------------------------------- |
+| F50 | Offline reading                 |
+| F51 | Weekly meal planner             |
+| F52 | Cost per serving (PHP)          |
 | F53 | Map views (group, dish, cooked) |
-| F54 | Daily pick |
-| F55 | Photo scan of ingredients |
-| F56 | Voice add to pantry |
+| F54 | Daily pick                      |
+| F55 | Photo scan of ingredients       |
+| F56 | Voice add to pantry             |
 
 ---
 
@@ -352,6 +353,7 @@ flowchart LR
 ```
 
 Build notes:
+
 - Ingredient aliases (F03) are the foundation. Get them right before Phase 2.
 - Start ingredient nutrition data entry during Phase 1 seeding, so each ingredient is mapped once.
 - F55 to F56 are last: weakest accuracy for Filipino ingredients.
@@ -371,11 +373,11 @@ Build notes:
 
 ### Luzon group rollout
 
-| Tier | Groups | Target recipes each |
-|---|---|---|
-| **A (load first)** | Tagalog, Kapampangan, Ilocano, Pangasinense, Bikolano, Ivatan, Kankanaey/Ibaloi | ~5 |
-| **B** | Ibanag, Sambal, Ifugao, Kalinga, Bontoc, Cuyonon and others | 1-3 |
-| **C** | Indigenous groups with sparse documentation | Only from reliable sources, never invented |
+| Tier               | Groups                                                                          | Target recipes each                        |
+| ------------------ | ------------------------------------------------------------------------------- | ------------------------------------------ |
+| **A (load first)** | Tagalog, Kapampangan, Ilocano, Pangasinense, Bikolano, Ivatan, Kankanaey/Ibaloi | ~5                                         |
+| **B**              | Ibanag, Sambal, Ifugao, Kalinga, Bontoc, Cuyonon and others                     | 1-3                                        |
+| **C**              | Indigenous groups with sparse documentation                                     | Only from reliable sources, never invented |
 
 MIMAROPA groups are deferred.
 
@@ -383,32 +385,35 @@ MIMAROPA groups are deferred.
 
 ## 8. Risks
 
-| Risk | Mitigation |
-|---|---|
-| Content volume ("empty app") | Start with 30 recipes, add as you cook. Budget extra days if you want 100+ |
-| Ingredient matching complexity | Build aliases and parent ingredients first. Test with the adobo ×3 variants |
-| Nutrition data entry (~120 ingredients, ~10-20 hrs) | Map during seeding. Check PhilFCT reuse terms with FNRI |
-| Sodium accuracy (patis, bagoong, toyo vary by brand) | Show approximate or ranged |
-| Supabase offline is online-first | Read-only PWA cache in Phase 4 |
-| Free-tier limits and project pausing | Regular JSON export (F36). Check current Supabase terms |
-| Regional attribution disputes | Approximate-region note (F25), editable mappings |
-| Part-time schedule slips | Treat the part-time timeline as best case |
+| Risk                                                 | Mitigation                                                                  |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| Content volume ("empty app")                         | Start with 30 recipes, add as you cook. Budget extra days if you want 100+  |
+| Ingredient matching complexity                       | Build aliases and parent ingredients first. Test with the adobo ×3 variants |
+| Nutrition data entry (~120 ingredients, ~10-20 hrs)  | Map during seeding. Check PhilFCT reuse terms with FNRI                     |
+| Sodium accuracy (patis, bagoong, toyo vary by brand) | Show approximate or ranged                                                  |
+| Supabase offline is online-first                     | Read-only PWA cache in Phase 4                                              |
+| Free-tier limits and project pausing                 | Regular JSON export (F36). Check current Supabase terms                     |
+| Regional attribution disputes                        | Approximate-region note (F25), editable mappings                            |
+| Part-time schedule slips                             | Treat the part-time timeline as best case                                   |
 
 ---
 
 ## 9. Phase 1 user stories and acceptance criteria
 
-Format: each story has a one-line statement, then yes/no checks. A story is done when all its checks pass. Numbers marked *(default)* are starting values you can change.
+Format: each story has a one-line statement, then yes/no checks. A story is done when all its checks pass. Numbers marked _(default)_ are starting values you can change.
 
 **Phase 1 done when:** F01 to F13 pass, the adobo ×3 fixture returns correct results for the sample pantries below, and you can add your own recipe and cook from it.
 
 **Sample pantries for testing:**
+
 - A: chicken, potato, tomato, garlic, onion
 - B: pork, vinegar, soy sauce, garlic, peppercorn
 - C: only rice and egg
 
 ### F01 Pantry matcher
+
 **Story:** As a home cook, I want to pick the ingredients I have, so that I can see which dishes I can cook now.
+
 1. Given I type 2+ letters, when the search runs, then ingredient suggestions appear, in Tagalog or English.
 2. Given I select an ingredient, then it shows as a removable chip.
 3. Given nothing is selected, then "Find recipes" is disabled.
@@ -416,16 +421,20 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. Given no recipe matches, then I see "No matches. Try adding an ingredient."
 
 ### F02 Cook now / Missing 1-2 / Needs a swap
+
 **Story:** As a home cook, I want results split by how cookable they are, so that I know what to cook tonight and what needs a shopping trip.
+
 1. Results show three sections: **Cook now** (0 missing), **Missing 1-2**, **Needs a swap** (cookable only if swaps are used).
 2. Optional ingredients and staples (when staples are on) never count as missing.
 3. Empty sections are hidden.
 4. Within a section, order by fewest missing main ingredients, then score.
-5. Max missing is adjustable, default 2 *(default)*.
+5. Max missing is adjustable, default 2 _(default)_.
 6. Each card shows dish, variant title, and group.
 
 ### F03 Ingredient name matching
+
 **Story:** As a home cook, I want different names for one ingredient to be understood, so that I don't have to guess what the app calls it.
+
 1. "patatas", "papas", and "potato" resolve to the same ingredient.
 2. Search ignores case and accents and tolerates a 1-character typo.
 3. Selecting a parent (chicken) matches variants that use a child (chicken thigh), and the reverse.
@@ -433,7 +442,9 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. Text with no match shows "Not found" instead of silently returning nothing.
 
 ### F04 Assumed staples
+
 **Story:** As a home cook, I want common staples assumed, so that salt and oil don't clutter the missing list.
+
 1. The staples toggle is on by default.
 2. Default staples: salt, oil, water, rice, garlic, onion, soy sauce, vinegar, pepper.
 3. When on, staples never count as missing. When off, they do.
@@ -441,7 +452,9 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. Staples never appear in a card's "missing" list while the toggle is on.
 
 ### F05 "Why it matched" card
+
 **Story:** As a home cook, I want to see why a recipe matched, so that I can trust the ranking.
+
 1. The card shows "Have X of Y main ingredients".
 2. Missing items are listed by name.
 3. A missing item with a swap in my pantry shows "swap: [item]".
@@ -449,7 +462,9 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. Tapping the card opens the variant's recipe page.
 
 ### F06 Search by name
+
 **Story:** As a home cook, I want to search by dish, variant, or ingredient, so that I can find a recipe quickly.
+
 1. "kare" finds Kare-kare.
 2. "karekare" and "kare-kare" return the same result.
 3. Searching an ingredient name returns variants that use it.
@@ -457,7 +472,9 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. No results shows a helpful empty message.
 
 ### F07 Dish with regional variants
+
 **Story:** As a home cook, I want one dish with several regional versions, so that I can compare how each group cooks it.
+
 1. The dish page lists its variants as tabs or chips labeled by group.
 2. Switching variant updates ingredients, steps, time, and servings without a page reload.
 3. The default variant is the last one I cooked, otherwise the first Tier A group.
@@ -465,16 +482,20 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. A dish with one variant hides the switcher.
 
 ### F08 Servings adjuster
+
 **Story:** As a home cook, I want to change servings and have amounts recalculated, so that I don't do the math.
+
 1. Scalable ingredients are multiplied by target servings ÷ base servings.
 2. Amounts round to cooking fractions (¼, ⅓, ½, ⅔, ¾), and units convert when sensible (16 tbsp shows as 1 cup).
 3. "To taste" ingredients (no quantity) stay unchanged.
 4. Non-scalable ingredients stay unchanged.
-5. Salt, spices, and cook time show a "may not scale linearly" note when the multiplier is outside 0.5× to 2× *(default)*.
+5. Salt, spices, and cook time show a "may not scale linearly" note when the multiplier is outside 0.5× to 2× _(default)_.
 6. The stepper minimum is 1, and servings reset to base when I reopen the recipe.
 
 ### F09 Ingredient swaps
+
 **Story:** As a home cook, I want to replace an ingredient I'm missing, so that I can still cook the dish.
+
 1. An ingredient that has swaps shows a swap icon.
 2. The swap sheet lists options with ratio, quality (exact, good, acceptable), and effect note.
 3. Choosing a swap replaces the ingredient, adjusts the quantity by the ratio, and marks it "swapped" with the original still visible.
@@ -482,15 +503,19 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. Undo restores the original.
 
 ### F10 Swap-aware matching
+
 **Story:** As a home cook, I want a missing item to count as covered if I have a good replacement, so that I see more cookable dishes.
+
 1. A missing item with a swap available in my pantry counts as a swap match.
-2. A swap match scores at about 70% of the original item *(default)*.
+2. A swap match scores at about 70% of the original item _(default)_.
 3. The card labels it "swap" and never hides it.
 4. The recipe moves from Missing 1-2 into **Needs a swap**.
 5. Swap quality is visible on the card.
 
 ### F11 Add/edit/delete recipes
+
 **Story:** As a home cook, I want to enter and edit my own recipes, so that the app grows as I cook.
+
 1. The form covers dish, group, variant title, base servings, time, and status (default draft).
 2. Ingredient rows take quantity, unit, prep note, section, role, and optional, using the ingredient master list for names.
 3. Steps can be added and reordered.
@@ -499,7 +524,9 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 6. Only the logged-in owner can write (enforced by RLS).
 
 ### F12 Recipe status label
+
 **Story:** As a home cook, I want every recipe labeled draft, sourced, or tested, so that I know how much to trust it.
+
 1. The status badge shows on every card and recipe page.
 2. New recipes default to draft.
 3. "Sourced" requires a source URL or source note.
@@ -507,7 +534,9 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 5. Draft recipes look visibly different from tested ones.
 
 ### F13 Starter recipe set
+
 **Story:** As a home cook, I want about 30 recipes ready at launch, so that the app isn't empty.
+
 1. 30 variants across 5 to 6 Tier A groups, at least 3 per group.
 2. Each recipe has ingredients with roles, steps, servings, time, status, and a source.
 3. Adobo ×3 (Tagalog, Kapampangan, Ilocano) exists as the test fixture.

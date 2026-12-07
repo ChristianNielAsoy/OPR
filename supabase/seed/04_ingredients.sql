@@ -255,6 +255,6 @@ ON CONFLICT (alias) DO NOTHING;
 
 INSERT INTO ingredient_aliases (ingredient_id, alias)
 SELECT id, alias FROM ingredient_master
-CROSS JOIN (VALUES ('kalamansi'), ('Philippine lime', 'calamondin')) AS a(alias)
+CROSS JOIN (VALUES ('kalamansi'), ('Philippine lime'), ('calamondin')) AS a(alias)
 WHERE name = 'calamansi'
 ON CONFLICT (alias) DO NOTHING;

@@ -1,0 +1,101 @@
+<template>
+  <q-page class="q-pa-md">
+    <div class="q-mb-md">
+      <div class="text-h5 text-weight-bold">Search Recipes</div>
+    </div>
+
+    <q-input
+      v-model="searchQuery"
+      outlined
+      autofocus
+      placeholder="Adobo, kare-kare, chicken, patis..."
+      debounce="300"
+      :loading="loading"
+      clearable
+      @update:model-value="onSearch"
+      @clear="clear"
+    >
+      <template #prepend><q-icon name="search" /></template>
+    </q-input>
+
+    <!-- Not found (F06.5) -->
+    <q-banner v-if="notFound" class="bg-grey-2 q-mt-md rounded-borders" dense>
+      <template #avatar><q-icon name="search_off" color="grey-6" /></template>
+      No recipes found for "{{ searchQuery }}". Try a different spelling.
+    </q-banner>
+
+    <!-- Results (F06.4 — labeled as dish / variant / ingredient) -->
+    <q-list v-if="results.length > 0" class="q-mt-md" separator>
+      <q-item
+        v-for="item in results"
+        :key="item.variant_id"
+        clickable
+        @click="openVariant(item.variant_id)"
+      >
+        <q-item-section>
+          <q-item-label class="text-weight-medium">
+            {{ item.dish_name }}
+            <span v-if="item.variant_title !== item.dish_name" class="text-grey-6">
+              — {{ item.variant_title }}
+            </span>
+          </q-item-label>
+          <q-item-label caption class="row items-center q-gutter-xs">
+            <span v-if="item.group_name">
+              <q-icon name="place" size="12px" /> {{ item.group_name }}
+            </span>
+            <q-badge :color="statusColor(item.status)" class="text-capitalize q-ml-xs">
+              {{ item.status }}
+            </q-badge>
+          </q-item-label>
+        </q-item-section>
+        <q-item-section side>
+          <!-- F06.4: result type label -->
+          <q-chip dense :color="typeColor(item.result_type)" text-color="white" size="sm">
+            {{ item.result_type }}
+          </q-chip>
+        </q-item-section>
+      </q-item>
+    </q-list>
+
+    <!-- Empty / initial state -->
+    <div v-else-if="!loading && !notFound" class="text-center q-mt-xl text-grey-6">
+      <q-icon name="menu_book" size="64px" />
+      <div class="q-mt-sm">Search by dish name, variant, or ingredient</div>
+    </div>
+  </q-page>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useVariantSearch } from '@/composables/useVariantSearch'
+
+const router = useRouter()
+const { results, loading, notFound, search, clear } = useVariantSearch()
+const searchQuery = ref('')
+
+async function onSearch(value: string | number | null): Promise<void> {
+  const q = String(value ?? '').trim()
+  if (q.length < 2) {
+    clear()
+    return
+  }
+  await search(q)
+}
+
+function openVariant(variantId: string): void {
+  void router.push(`/variant/${variantId}`)
+}
+
+function statusColor(status: string): string {
+  if (status === 'tested') return 'positive'
+  if (status === 'sourced') return 'info'
+  return 'grey'
+}
+
+function typeColor(type: string): string {
+  if (type === 'dish') return 'primary'
+  if (type === 'variant') return 'secondary'
+  return 'accent'
+}
+</script>

@@ -1,0 +1,97 @@
+<template>
+  <div>
+    <!-- Section header -->
+    <div class="row items-center q-mb-sm">
+      <q-icon :name="icon" :color="color" size="20px" class="q-mr-xs" />
+      <span class="text-subtitle1 text-weight-medium">{{ label }}</span>
+      <q-badge :color="color" class="q-ml-sm">{{ cards.length }}</q-badge>
+    </div>
+
+    <!-- Result cards (F02, F05) -->
+    <q-card
+      v-for="card in cards"
+      :key="card.variant_id"
+      clickable
+      bordered
+      flat
+      class="q-mb-sm cursor-pointer"
+      @click="$emit('open', card)"
+    >
+      <q-card-section class="q-py-sm">
+        <div class="row items-start justify-between no-wrap">
+          <div class="col">
+            <div class="text-subtitle2 text-weight-medium">{{ card.dish_name }}</div>
+            <div class="text-body2 text-grey-7">{{ card.variant_title }}</div>
+            <div class="row items-center q-gutter-xs q-mt-xs">
+              <span v-if="card.group_name" class="text-caption text-grey-6">
+                <q-icon name="place" size="12px" /> {{ card.group_name }}
+              </span>
+              <q-badge :color="statusColor(card.status)" size="xs" class="text-capitalize">
+                {{ card.status }}
+              </q-badge>
+            </div>
+          </div>
+          <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
+        </div>
+
+        <!-- Why it matched (F05) -->
+        <div class="q-mt-xs text-caption text-grey-7" v-if="card.total_main > 0">
+          Have {{ card.have_main }} of {{ card.total_main }} main ingredients
+        </div>
+        <div class="q-mt-xs">
+          <!-- Missing items -->
+          <q-chip
+            v-for="name in card.missing_names"
+            :key="name"
+            dense
+            color="negative"
+            text-color="white"
+            icon="remove_circle_outline"
+            class="q-mr-xs"
+          >
+            {{ name }}
+          </q-chip>
+
+          <!-- Swap items -->
+          <q-chip
+            v-for="name in card.swap_names"
+            :key="name"
+            dense
+            color="accent"
+            text-color="white"
+            icon="swap_horiz"
+            class="q-mr-xs"
+          >
+            swap: {{ name }}
+          </q-chip>
+        </div>
+      </q-card-section>
+    </q-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { MatchResult } from '@/composables/useMatchVariants'
+
+defineProps<{
+  label: string
+  icon: string
+  color: string
+  cards: MatchResult[]
+}>()
+
+defineEmits<{
+  open: [card: MatchResult]
+}>()
+
+function statusColor(status: string): string {
+  switch (status) {
+    case 'tested':
+      return 'positive'
+    case 'sourced':
+      return 'info'
+    default:
+      return 'grey'
+  }
+}
+</script>

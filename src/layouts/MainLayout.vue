@@ -1,81 +1,42 @@
 <template>
-  <q-layout view="lHh Lpr lFf">
-    <q-header elevated>
+  <q-layout view="hHh lpR lfr">
+    <q-header elevated class="bg-primary text-white">
       <q-toolbar>
-        <q-btn flat dense round icon="menu" aria-label="Menu" @click="toggleLeftDrawer" />
-
-        <q-toolbar-title> Quasar App </q-toolbar-title>
-
-        <div>Quasar v{{ $q.version }}</div>
+        <q-btn v-if="showBack" flat dense round icon="arrow_back" @click="$router.back()" />
+        <q-toolbar-title class="text-weight-bold">CHEF</q-toolbar-title>
+        <q-btn v-if="showAddBtn" flat round dense icon="add" @click="$router.push('/add')" />
       </q-toolbar>
     </q-header>
-
-    <q-drawer v-model="leftDrawerOpen" show-if-above bordered>
-      <q-list>
-        <q-item-label header> Essential Links </q-item-label>
-
-        <EssentialLink v-for="link in linksList" :key="link.label" v-bind="link" />
-      </q-list>
-    </q-drawer>
 
     <q-page-container>
       <router-view />
     </q-page-container>
+
+    <!-- Bottom nav — only on root pages, not on results/variant detail -->
+    <q-footer v-if="showNav" bordered class="bg-white">
+      <q-tabs
+        :model-value="activeTab"
+        active-color="primary"
+        indicator-color="primary"
+        align="justify"
+      >
+        <q-route-tab name="pantry" icon="kitchen" label="Pantry" to="/" exact />
+        <q-route-tab name="search" icon="search" label="Search" to="/search" exact />
+      </q-tabs>
+    </q-footer>
   </q-layout>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import EssentialLink from '@/components/EssentialLink.vue'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 
-const linksList = [
-  {
-    label: 'Docs',
-    caption: 'quasar.dev',
-    icon: 'school',
-    link: 'https://quasar.dev',
-  },
-  {
-    label: 'GitHub',
-    caption: 'github.com/quasarframework',
-    icon: 'code',
-    link: 'https://github.com/quasarframework',
-  },
-  {
-    label: 'Discord Chat Channel',
-    caption: 'chat.quasar.dev',
-    icon: 'chat',
-    link: 'https://chat.quasar.dev',
-  },
-  {
-    label: 'Forum',
-    caption: 'forum.quasar.dev',
-    icon: 'record_voice_over',
-    link: 'https://forum.quasar.dev',
-  },
-  {
-    label: 'Twitter',
-    caption: '@quasarframework',
-    icon: 'rss_feed',
-    link: 'https://twitter.quasar.dev',
-  },
-  {
-    label: 'Facebook',
-    caption: '@QuasarFramework',
-    icon: 'public',
-    link: 'https://facebook.quasar.dev',
-  },
-  {
-    label: 'Quasar Awesome',
-    caption: 'Community Quasar projects',
-    icon: 'favorite',
-    link: 'https://awesome.quasar.dev',
-  },
-]
+const route = useRoute()
 
-const leftDrawerOpen = ref(false)
+const ROOT_PATHS = ['/', '/search']
 
-function toggleLeftDrawer() {
-  leftDrawerOpen.value = !leftDrawerOpen.value
-}
+const showBack = computed(() => !ROOT_PATHS.includes(route.path))
+const showNav = computed(() => ROOT_PATHS.includes(route.path))
+const showAddBtn = computed(() => ROOT_PATHS.includes(route.path))
+const activeTab = computed(() => (route.path === '/search' ? 'search' : 'pantry'))
 </script>
