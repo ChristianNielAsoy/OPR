@@ -20,6 +20,20 @@
     </div>
 
     <template v-else>
+      <!-- Surprise me (F42) -->
+      <div class="row justify-end q-mb-xs">
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="casino"
+          color="grey-6"
+          label="Surprise me"
+          size="sm"
+          @click="surpriseMe"
+        />
+      </div>
+
       <!-- Use-it-up banner (F14) -->
       <q-banner
         v-if="pantry.useItUp && pantry.expiringItems.length > 0"
@@ -253,6 +267,15 @@ onMounted(async () => {
 
 function openVariant(card: MatchResult): void {
   void router.push(`/variant/${card.variant_id}`)
+}
+
+function surpriseMe(): void {
+  const pool = hasFilters.value
+    ? [...filtered.value.cook_now, ...filtered.value.missing_few, ...filtered.value.needs_swap]
+    : allCards.value
+  if (!pool.length) return
+  const pick = pool[Math.floor(Math.random() * pool.length)]!
+  void router.push(`/variant/${pick.variant_id}`)
 }
 
 function expiryLabel(item: PantryItem): string {

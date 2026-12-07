@@ -6,36 +6,77 @@
       <q-spinner-dots color="primary" size="48px" />
     </div>
 
-    <div v-else-if="items.length === 0" class="text-center q-mt-xl text-grey-6">
-      <q-icon name="favorite_border" size="64px" />
-      <div class="q-mt-sm">No favorites yet.</div>
-      <div class="text-body2 q-mt-xs">Tap the ♡ on any recipe to save it here.</div>
-    </div>
+    <template v-else>
+      <!-- Favorites -->
+      <div v-if="items.length === 0" class="text-center q-mt-xl text-grey-6">
+        <q-icon name="favorite_border" size="64px" />
+        <div class="q-mt-sm">No favorites yet.</div>
+        <div class="text-body2 q-mt-xs">Tap the ♡ on any recipe to save it here.</div>
+      </div>
 
-    <div v-else>
-      <q-card
-        v-for="item in items"
-        :key="item.variant_id"
-        flat
-        bordered
-        clickable
-        class="q-mb-sm cursor-pointer"
-        @click="$router.push(`/variant/${item.variant_id}`)"
-      >
-        <q-card-section class="q-py-sm">
-          <div class="row items-start justify-between no-wrap">
-            <div class="col">
-              <div class="text-subtitle2 text-weight-medium">{{ item.dish_name }}</div>
-              <div class="text-body2 text-grey-7">{{ item.variant_title }}</div>
-              <div v-if="item.group_name" class="text-caption text-grey-6 q-mt-xs">
-                <q-icon name="place" size="12px" /> {{ item.group_name }}
+      <div v-else>
+        <q-card
+          v-for="item in items"
+          :key="item.variant_id"
+          flat
+          bordered
+          clickable
+          class="q-mb-sm cursor-pointer"
+          @click="$router.push(`/variant/${item.variant_id}`)"
+        >
+          <q-card-section class="q-py-sm">
+            <div class="row items-start justify-between no-wrap">
+              <div class="col">
+                <div class="text-subtitle2 text-weight-medium">{{ item.dish_name }}</div>
+                <div class="text-body2 text-grey-7">{{ item.variant_title }}</div>
+                <div v-if="item.group_name" class="text-caption text-grey-6 q-mt-xs">
+                  <q-icon name="place" size="12px" /> {{ item.group_name }}
+                </div>
               </div>
+              <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
             </div>
-            <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
-          </div>
-        </q-card-section>
-      </q-card>
-    </div>
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <!-- Recently cooked (F45) -->
+      <div v-if="recentlyCooked.length > 0" class="q-mt-lg">
+        <div class="text-subtitle2 q-mb-sm row items-center q-gutter-xs">
+          <q-icon name="restaurant" color="grey-6" />
+          <span>Recently cooked</span>
+        </div>
+        <q-card
+          v-for="cook in recentlyCooked"
+          :key="cook.id"
+          flat
+          bordered
+          clickable
+          class="q-mb-sm cursor-pointer"
+          @click="$router.push(`/variant/${cook.variant_id}`)"
+        >
+          <q-card-section class="q-py-sm">
+            <div class="row items-start justify-between no-wrap">
+              <div class="col">
+                <div class="text-subtitle2 text-weight-medium">{{ cook.dish_name }}</div>
+                <div class="text-body2 text-grey-7">{{ cook.variant_title }}</div>
+                <div class="text-caption text-grey-6 q-mt-xs row items-center q-gutter-xs">
+                  <q-icon name="schedule" size="11px" />
+                  <span>{{ cook.cooked_on }}</span>
+                  <q-rating
+                    v-if="cook.rating"
+                    :model-value="cook.rating"
+                    size="xs"
+                    color="warning"
+                    readonly
+                  />
+                </div>
+              </div>
+              <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+    </template>
   </q-page>
 </template>
 
@@ -50,24 +91,60 @@ interface FavItem {
   group_name: string | null
 }
 
+interface CookEntry {
+  id: string
+  variant_id: string
+  dish_name: string
+  variant_title: string
+  cooked_on: string
+  rating: number | null
+}
+
 const loading = ref(true)
 const items = ref<FavItem[]>([])
+const recentlyCooked = ref<CookEntry[]>([])
 
 onMounted(async () => {
-  const { data } = await supabase.from('favorites').select(`
+  const [favRes, cookRes] = await Promise.all([
+    supabase.from('favorites').select(`
       variant_id,
       variant:variants!variant_id (
         title,
         dish:dishes!dish_id ( name ),
         grp:groups!group_id ( name )
       )
-    `)
-  loading.value = false
-  items.value = ((data ?? []) as any[]).map((row) => ({
+    `),
+    supabase
+      .from('cooked_log')
+      .select(
+        `
+        id, cooked_on, rating,
+        variant:variants!variant_id (
+          id, title,
+          dish:dishes!dish_id ( name )
+        )
+      `,
+      )
+      .order('cooked_on', { ascending: false })
+      .limit(8),
+  ])
+
+  items.value = ((favRes.data ?? []) as any[]).map((row) => ({
     variant_id: row.variant_id as string,
     dish_name: (row.variant?.dish as { name: string } | null)?.name ?? '',
     variant_title: (row.variant as { title: string } | null)?.title ?? '',
     group_name: (row.variant?.grp as { name: string } | null)?.name ?? null,
   }))
+
+  recentlyCooked.value = ((cookRes.data ?? []) as any[]).map((row) => ({
+    id: row.id as string,
+    variant_id: (row.variant as { id: string } | null)?.id ?? '',
+    dish_name: (row.variant?.dish as { name: string } | null)?.name ?? '',
+    variant_title: (row.variant as { title: string } | null)?.title ?? '',
+    cooked_on: row.cooked_on as string,
+    rating: row.rating as number | null,
+  }))
+
+  loading.value = false
 })
 </script>

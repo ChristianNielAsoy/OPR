@@ -325,6 +325,9 @@
               <div class="col">
                 <div class="text-weight-medium">{{ sv.dish_name }}</div>
                 <div class="text-caption text-grey-6">{{ sv.title }}</div>
+                <div v-if="sv.group_name" class="text-caption text-grey-5">
+                  <q-icon name="place" size="11px" /> {{ sv.group_name }}
+                </div>
               </div>
               <q-chip dense color="grey-2" text-color="grey-7" size="sm">
                 {{ sv.overlap }} shared
@@ -527,6 +530,7 @@ interface SimilarVariant {
   id: string
   title: string
   dish_name: string
+  group_name: string | null
   overlap: number
 }
 
@@ -781,7 +785,7 @@ async function loadSimilar(id: string, ingredientIds: string[]): Promise<void> {
   if (!topIds.length) return
   const { data: varData } = await supabase
     .from('variants')
-    .select('id, title, dish:dishes!dish_id(name)')
+    .select('id, title, dish:dishes!dish_id(name), grp:groups!group_id(name)')
     .in('id', topIds)
   similarVariants.value = topIds
     .map((vid) => {
@@ -792,6 +796,7 @@ async function loadSimilar(id: string, ingredientIds: string[]): Promise<void> {
         id: vid,
         title: v['title'] as string,
         dish_name: (v['dish'] as { name: string } | null)?.name ?? '',
+        group_name: (v['grp'] as { name: string } | null)?.name ?? null,
         overlap: counts[vid]!,
       }
     })
