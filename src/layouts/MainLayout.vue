@@ -24,7 +24,7 @@
   </q-layout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import EssentialLink from '@/components/EssentialLink.vue'
 

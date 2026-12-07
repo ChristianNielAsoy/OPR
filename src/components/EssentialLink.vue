@@ -11,26 +11,11 @@
   </q-item>
 </template>
 
-<script setup>
-const props = defineProps({
-  label: {
-    type: String,
-    required: true,
-  },
-
-  caption: {
-    type: String,
-    default: '',
-  },
-
-  link: {
-    type: String,
-    default: '#',
-  },
-
-  icon: {
-    type: String,
-    default: '',
-  },
-})
+<script setup lang="ts">
+const props = defineProps<{
+  label: string
+  caption?: string
+  link?: string
+  icon?: string
+}>()
 </script>

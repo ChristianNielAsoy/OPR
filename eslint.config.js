@@ -3,6 +3,7 @@ import globals from 'globals'
 import pluginVue from 'eslint-plugin-vue'
 import pluginQuasar from '@quasar/app-vite/eslint'
 import prettierSkipFormatting from '@vue/eslint-config-prettier/skip-formatting'
+import tseslint from 'typescript-eslint'
 
 export default [
   {
@@ -33,6 +34,19 @@ export default [
    *   -> Above, plus rules to enforce subjective community defaults to ensure consistency.
    */
   ...pluginVue.configs['flat/essential'],
+
+  // Use @typescript-eslint/parser inside <script lang="ts"> blocks in .vue files.
+  {
+    files: ['**/*.vue'],
+    languageOptions: {
+      parserOptions: {
+        parser: tseslint.parser,
+      },
+    },
+  },
+
+  // TypeScript rules scoped to .ts files only (not .vue — those use vue-eslint-parser above).
+  ...tseslint.configs.recommended.map((c) => ({ ...c, files: ['**/*.ts'] })),
 
   {
     languageOptions: {
