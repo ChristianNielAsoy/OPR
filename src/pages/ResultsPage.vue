@@ -90,6 +90,21 @@
           >
             {{ opt.label }}
           </q-chip>
+        </div>
+        <!-- Diet filter chips (F43) -->
+        <div class="q-mt-xs q-gutter-xs">
+          <q-chip
+            v-for="opt in dietOptions"
+            :key="opt.value"
+            clickable
+            dense
+            :color="filterDiet === opt.value ? 'deep-orange' : undefined"
+            :outline="filterDiet !== opt.value"
+            :text-color="filterDiet === opt.value ? 'white' : undefined"
+            @click="filterDiet = filterDiet === opt.value ? null : opt.value"
+          >
+            {{ opt.label }}
+          </q-chip>
           <span v-if="hasFilters" class="q-ml-sm">
             <q-btn
               flat
@@ -207,8 +222,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { supabase } from '@/boot/supabase'
 import { useMatchVariants } from '@/composables/useMatchVariants'
 import { usePantryStore } from '@/stores/pantryStore'
 import { useMatchStore } from '@/stores/matchStore'
@@ -228,6 +244,98 @@ const { buckets, loading, noMatches, match } = useMatchVariants()
 const filterGroup = ref<string | null>(null)
 const filterTechnique = ref<string | null>(null)
 const filterTime = ref<string | null>(null)
+const filterDiet = ref<string | null>(null)
+
+// Diet filter — variant IDs that contain a disallowed ingredient for the selected diet
+const dietExcludeIds = ref<Set<string>>(new Set())
+const dietCache: Record<string, Set<string>> = {}
+
+const dietOptions = [
+  { label: 'No Pork', value: 'no-pork' },
+  { label: 'No Shellfish', value: 'no-shellfish' },
+  { label: 'Vegetarian', value: 'vegetarian' },
+]
+
+// ILIKE patterns per diet key — queries ingredient_master names
+const dietPatterns: Record<string, string[]> = {
+  'no-pork': [
+    'name.ilike.%pork%',
+    'name.eq.liempo',
+    'name.eq.lechon',
+    'name.eq.sisig',
+    'name.eq.dinuguan',
+    'name.eq.tocino',
+    'name.eq.longganisa',
+    'name.eq.bagnet',
+    'name.eq.chicharon',
+  ],
+  'no-shellfish': [
+    'name.ilike.%shrimp%',
+    'name.ilike.%crab%',
+    'name.ilike.%squid%',
+    'name.ilike.%oyster%',
+    'name.eq.tahong',
+    'name.eq.talaba',
+    'name.eq.hipon',
+    'name.eq.alimango',
+    'name.eq.alimasag',
+    'name.ilike.%clam%',
+    'name.ilike.%mussel%',
+  ],
+  vegetarian: [
+    'name.ilike.%chicken%',
+    'name.ilike.%pork%',
+    'name.ilike.%beef%',
+    'name.ilike.%shrimp%',
+    'name.ilike.%crab%',
+    'name.ilike.%squid%',
+    'name.ilike.%fish%',
+    'name.eq.bangus',
+    'name.eq.tilapia',
+    'name.eq.tanigue',
+    'name.eq.galunggong',
+    'name.eq.daing',
+    'name.eq.bagoong',
+    'name.eq.patis',
+    'name.eq.tinapa',
+  ],
+}
+
+async function loadDietExcludes(diet: string): Promise<void> {
+  if (dietCache[diet]) {
+    dietExcludeIds.value = dietCache[diet]!
+    return
+  }
+  const pattern = dietPatterns[diet]
+  if (!pattern) return
+
+  const { data: ingData } = await supabase
+    .from('ingredient_master')
+    .select('id')
+    .or(pattern.join(','))
+
+  const ingIds = ((ingData ?? []) as { id: string }[]).map((r) => r.id)
+  if (!ingIds.length) {
+    const empty = new Set<string>()
+    dietCache[diet] = empty
+    dietExcludeIds.value = empty
+    return
+  }
+
+  const { data: viData } = await supabase
+    .from('variant_ingredients')
+    .select('variant_id')
+    .in('ingredient_id', ingIds)
+
+  const excludeSet = new Set(((viData ?? []) as { variant_id: string }[]).map((r) => r.variant_id))
+  dietCache[diet] = excludeSet
+  dietExcludeIds.value = excludeSet
+}
+
+watch(filterDiet, async (diet) => {
+  if (diet) await loadDietExcludes(diet)
+  else dietExcludeIds.value = new Set()
+})
 
 const timeOptions = [
   { label: '< 30 min', value: 'lt30' },
@@ -252,7 +360,11 @@ const techniqueOptions = computed(() => {
 })
 
 const hasFilters = computed(
-  () => filterGroup.value !== null || filterTechnique.value !== null || filterTime.value !== null,
+  () =>
+    filterGroup.value !== null ||
+    filterTechnique.value !== null ||
+    filterTime.value !== null ||
+    filterDiet.value !== null,
 )
 
 // Daily pick (F54) — consistent daily suggestion from cook_now, seeded by date
@@ -285,6 +397,7 @@ function passesFilter(card: MatchResult): boolean {
     if (filterTime.value === 'bt3060' && (t === null || t < 30 || t > 60)) return false
     if (filterTime.value === 'gt60' && (t === null || t <= 60)) return false
   }
+  if (filterDiet.value && dietExcludeIds.value.has(card.variant_id)) return false
   return true
 }
 
@@ -298,6 +411,7 @@ function clearFilters(): void {
   filterGroup.value = null
   filterTechnique.value = null
   filterTime.value = null
+  filterDiet.value = null
 }
 
 // ── Load ──────────────────────────────────────────────────────────────────────
