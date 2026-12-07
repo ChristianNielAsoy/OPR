@@ -80,6 +80,11 @@
         </a>
       </div>
 
+      <!-- Cultural context note (F47) — dish description -->
+      <div v-if="variant.dish_description" class="text-body2 text-grey-7 q-mb-md">
+        {{ variant.dish_description }}
+      </div>
+
       <!-- Personal note (F32) — shown prominently -->
       <q-card
         v-if="noteBody"
@@ -613,6 +618,7 @@ interface VariantDetail {
   id: string
   title: string
   dish_name: string
+  dish_description: string | null
   dish_id: string
   group_name: string | null
   base_servings: number
@@ -1004,7 +1010,7 @@ async function loadVariant(id: string): Promise<void> {
     .select(
       `
       id, title, base_servings, time_mins, technique, status, authenticity, source_url,
-      dish:dishes!dish_id ( id, name ),
+      dish:dishes!dish_id ( id, name, description ),
       grp:groups!group_id ( name ),
       variant_ingredients (
         id, qty, unit, prep_note, role, optional, scalable,
@@ -1024,7 +1030,7 @@ async function loadVariant(id: string): Promise<void> {
   }
 
   const raw = data as Record<string, unknown>
-  const dish = raw['dish'] as { id: string; name: string } | null
+  const dish = raw['dish'] as { id: string; name: string; description: string | null } | null
   const grp = raw['grp'] as { name: string } | null
 
   type RawVI = {
@@ -1059,6 +1065,7 @@ async function loadVariant(id: string): Promise<void> {
     id: data.id,
     title: data.title,
     dish_name: dish?.name ?? 'Unknown',
+    dish_description: dish?.description ?? null,
     dish_id: dish?.id ?? '',
     group_name: grp?.name ?? null,
     base_servings: data.base_servings,
