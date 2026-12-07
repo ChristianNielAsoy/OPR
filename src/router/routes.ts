@@ -12,6 +12,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'groups', component: () => import('@/pages/GroupsPage.vue') },
       { path: 'groups/:id', component: () => import('@/pages/GroupDetailPage.vue') },
       { path: 'grocery', component: () => import('@/pages/GroceryPage.vue') },
+      { path: 'planner', component: () => import('@/pages/PlannerPage.vue') },
       { path: 'variant/:id', component: () => import('@/pages/VariantPage.vue') },
       { path: 'variant/:id/edit', component: () => import('@/pages/AddVariantPage.vue') },
       { path: 'add', component: () => import('@/pages/AddVariantPage.vue') },

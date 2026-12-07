@@ -1,0 +1,211 @@
+<template>
+  <q-page class="q-pa-md">
+    <div class="row items-center q-mb-lg">
+      <div class="text-h5 text-weight-bold col">Week {{ planner.week }}</div>
+      <q-btn
+        v-if="planner.totalMeals > 0"
+        flat
+        no-caps
+        icon="delete_sweep"
+        color="grey-6"
+        label="Clear week"
+        @click="planner.clearAll()"
+      />
+    </div>
+
+    <!-- Day rows -->
+    <div v-for="(label, day) in planner.dayLabels" :key="day" class="q-mb-md">
+      <div class="row items-center q-mb-xs">
+        <div class="text-subtitle2 col text-weight-medium">{{ label }}</div>
+        <q-btn
+          v-if="planner.getMeals(day).length > 0"
+          flat
+          round
+          dense
+          icon="clear_all"
+          color="grey-5"
+          size="sm"
+          @click="planner.clearDay(day)"
+        />
+      </div>
+
+      <!-- Planned meals -->
+      <div v-if="planner.getMeals(day).length > 0" class="q-gutter-xs q-mb-xs">
+        <q-card
+          v-for="(meal, idx) in planner.getMeals(day)"
+          :key="meal.variant_id + idx"
+          flat
+          bordered
+          class="q-mb-xs"
+        >
+          <q-card-section class="q-py-xs q-px-sm">
+            <div class="row items-center no-wrap">
+              <div class="col" @click="$router.push(`/variant/${meal.variant_id}`)">
+                <div class="text-weight-medium text-body2 cursor-pointer">{{ meal.dish_name }}</div>
+                <div class="text-caption text-grey-6">{{ meal.variant_title }}</div>
+              </div>
+              <q-btn
+                flat
+                round
+                dense
+                icon="close"
+                color="grey-5"
+                size="sm"
+                @click="planner.removeMeal(day, idx)"
+              />
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <!-- Add meal button -->
+      <q-btn
+        flat
+        no-caps
+        dense
+        icon="add"
+        color="primary"
+        label="Add meal"
+        size="sm"
+        @click="openPicker(day)"
+      />
+    </div>
+
+    <!-- Weekly grocery shortcut -->
+    <q-separator class="q-my-lg" />
+    <div class="text-subtitle2 q-mb-sm">Week at a glance</div>
+    <div v-if="planner.totalMeals === 0" class="text-grey-6 text-body2">
+      No meals planned yet. Add a recipe to any day above.
+    </div>
+    <template v-else>
+      <div
+        v-for="(label, day) in planner.dayLabels"
+        :key="'s' + day"
+        class="row items-start q-mb-xs"
+      >
+        <div
+          v-if="planner.getMeals(day).length > 0"
+          class="text-caption text-grey-6 q-mr-sm"
+          style="min-width: 32px"
+        >
+          {{ label }}
+        </div>
+        <div v-if="planner.getMeals(day).length > 0" class="col">
+          <span
+            v-for="(meal, idx) in planner.getMeals(day)"
+            :key="'g' + idx"
+            class="text-body2 q-mr-sm"
+          >
+            {{ meal.dish_name }}
+            <span class="text-caption text-grey-6">({{ meal.variant_title }})</span>
+          </span>
+        </div>
+      </div>
+    </template>
+
+    <!-- Recipe picker dialog -->
+    <q-dialog v-model="pickerOpen" position="bottom">
+      <q-card style="min-width: 320px; max-width: 500px; width: 100%; max-height: 70vh">
+        <q-card-section class="q-pb-xs">
+          <div class="text-subtitle1 text-weight-medium">
+            Add meal for {{ pickerDay !== null ? planner.dayLabels[pickerDay] : '' }}
+          </div>
+        </q-card-section>
+        <q-card-section class="q-pt-xs">
+          <q-input
+            v-model="pickerSearch"
+            outlined
+            dense
+            placeholder="Search recipes..."
+            :loading="pickerLoading"
+            clearable
+            debounce="300"
+            autofocus
+            @update:model-value="onPickerSearch"
+            @clear="pickerResults = []"
+          >
+            <template #prepend><q-icon name="search" /></template>
+          </q-input>
+        </q-card-section>
+        <q-scroll-area style="height: 320px">
+          <q-list separator>
+            <q-item
+              v-for="item in pickerResults"
+              :key="item.variant_id"
+              clickable
+              @click="pickMeal(item)"
+            >
+              <q-item-section>
+                <q-item-label class="text-weight-medium">{{ item.dish_name }}</q-item-label>
+                <q-item-label caption>{{ item.variant_title }}</q-item-label>
+              </q-item-section>
+              <q-item-section v-if="item.group_name" side>
+                <span class="text-caption text-grey-6">{{ item.group_name }}</span>
+              </q-item-section>
+            </q-item>
+          </q-list>
+          <div
+            v-if="pickerSearch.length >= 2 && pickerResults.length === 0 && !pickerLoading"
+            class="text-center text-grey-6 q-pa-md text-body2"
+          >
+            No results for "{{ pickerSearch }}"
+          </div>
+          <div
+            v-else-if="pickerSearch.length < 2"
+            class="text-center text-grey-6 q-pa-md text-body2"
+          >
+            Type at least 2 characters to search
+          </div>
+        </q-scroll-area>
+        <q-card-actions align="right">
+          <q-btn flat no-caps label="Cancel" color="grey-6" @click="pickerOpen = false" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+  </q-page>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { usePlannerStore } from '@/stores/plannerStore'
+import { useVariantSearch } from '@/composables/useVariantSearch'
+import type { VariantSearchResult } from '@/composables/useVariantSearch'
+
+const planner = usePlannerStore()
+const { results, loading: pickerLoading, search, clear } = useVariantSearch()
+
+// ── Recipe picker ─────────────────────────────────────────────────────────────
+
+const pickerOpen = ref(false)
+const pickerDay = ref<number | null>(null)
+const pickerSearch = ref('')
+const pickerResults = ref<VariantSearchResult[]>([])
+
+function openPicker(day: number): void {
+  pickerDay.value = day
+  pickerSearch.value = ''
+  pickerResults.value = []
+  pickerOpen.value = true
+}
+
+async function onPickerSearch(value: string | number | null): Promise<void> {
+  const q = String(value ?? '').trim()
+  if (q.length < 2) {
+    pickerResults.value = []
+    clear()
+    return
+  }
+  await search(q)
+  pickerResults.value = results.value
+}
+
+function pickMeal(item: VariantSearchResult): void {
+  if (pickerDay.value === null) return
+  planner.addMeal(pickerDay.value, {
+    variant_id: item.variant_id,
+    dish_name: item.dish_name,
+    variant_title: item.variant_title,
+  })
+  pickerOpen.value = false
+}
+</script>

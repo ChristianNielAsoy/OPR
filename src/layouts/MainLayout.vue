@@ -40,6 +40,7 @@
           exact
         />
         <q-route-tab name="groups" icon="groups" label="Groups" to="/groups" exact />
+        <q-route-tab name="planner" icon="event_note" label="Planner" to="/planner" exact />
       </q-tabs>
     </q-footer>
   </q-layout>
@@ -53,7 +54,7 @@ import { useGroceryStore } from '@/stores/groceryStore'
 const route = useRoute()
 const grocery = useGroceryStore()
 
-const ROOT_PATHS = ['/', '/search', '/favorites', '/groups']
+const ROOT_PATHS = ['/', '/search', '/favorites', '/groups', '/planner']
 
 const showBack = computed(() => !ROOT_PATHS.includes(route.path))
 const showNav = computed(() => ROOT_PATHS.includes(route.path))
@@ -62,6 +63,7 @@ const activeTab = computed(() => {
   if (route.path === '/search') return 'search'
   if (route.path === '/favorites') return 'favorites'
   if (route.path === '/groups') return 'groups'
+  if (route.path === '/planner') return 'planner'
   return 'pantry'
 })
 const groceryCount = computed(() => grocery.items.length)
