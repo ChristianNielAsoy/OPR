@@ -20,6 +20,20 @@
     </div>
 
     <template v-else>
+      <!-- Use-it-up banner (F14) -->
+      <q-banner
+        v-if="pantry.useItUp && pantry.expiringItems.length > 0"
+        class="bg-warning text-white rounded-borders q-mb-md"
+        dense
+      >
+        <template #avatar><q-icon name="timer" /></template>
+        <span class="text-weight-medium">Use up soon: </span>
+        <span v-for="item in pantry.expiringItems" :key="item.ingredient_id" class="q-mr-xs">
+          {{ item.name }}
+          <span class="text-caption">({{ expiryLabel(item) }})</span>{{ ' ' }}
+        </span>
+      </q-banner>
+
       <!-- Cook Now -->
       <BucketSection
         v-if="buckets.cook_now.length > 0"
@@ -63,6 +77,7 @@ import { usePantryStore } from '@/stores/pantryStore'
 import { useMatchStore } from '@/stores/matchStore'
 import BucketSection from '@/components/BucketSection.vue'
 import type { MatchResult } from '@/composables/useMatchVariants'
+import type { PantryItem } from '@/stores/pantryStore'
 
 const router = useRouter()
 const pantry = usePantryStore()
@@ -70,15 +85,23 @@ const matchStore = useMatchStore()
 const { buckets, loading, noMatches, match } = useMatchVariants()
 
 onMounted(async () => {
-  await pantry.fetchStaples()
+  await Promise.all([pantry.fetchPantryItems(), pantry.fetchStaples()])
   await match(pantry.pantryIdsForMatch, false)
 
-  // Flatten into matchStore so VariantPage can read "why it matched"
   const all = [...buckets.value.cook_now, ...buckets.value.missing_few, ...buckets.value.needs_swap]
   matchStore.setResults(all)
 })
 
 function openVariant(card: MatchResult): void {
   void router.push(`/variant/${card.variant_id}`)
+}
+
+function expiryLabel(item: PantryItem): string {
+  if (!item.expires_on) return ''
+  const days = pantry.daysUntilExpiry(item.expires_on)
+  if (days < 0) return 'expired'
+  if (days === 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  return `${days}d`
 }
 </script>

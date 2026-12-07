@@ -12,7 +12,7 @@
       outlined
       placeholder="chicken, patatas, bawang..."
       debounce="250"
-      :loading="loading"
+      :loading="searchLoading"
       clearable
       @update:model-value="onSearch"
       @clear="clearSearch"
@@ -35,7 +35,7 @@
         :key="item.id"
         clickable
         :disable="pantry.isSelected(item.id)"
-        @click="selectIngredient(item)"
+        @click="void selectIngredient(item)"
       >
         <q-item-section>
           <q-item-label>{{ item.name }}</q-item-label>
@@ -53,44 +53,64 @@
     </q-list>
 
     <!-- Selected ingredients -->
-    <div v-if="pantry.selected.length > 0" class="q-mt-lg">
+    <div v-if="pantry.items.length > 0" class="q-mt-lg">
       <div class="text-subtitle2 q-mb-sm">Your pantry</div>
-      <div class="q-gutter-sm">
+      <div v-if="!pantry.pantryLoaded" class="q-gutter-xs">
+        <q-skeleton v-for="n in 4" :key="n" type="QChip" />
+      </div>
+      <div v-else class="q-gutter-sm">
         <q-chip
-          v-for="ing in pantry.selected"
-          :key="ing.id"
+          v-for="item in pantry.items"
+          :key="item.ingredient_id"
           removable
-          color="primary"
+          :color="pantry.expiryColor(item)"
           text-color="white"
-          @remove="pantry.remove(ing.id)"
+          clickable
+          @remove="void pantry.removeItem(item.ingredient_id)"
+          @click="openEditDialog(item)"
         >
-          {{ ing.name }}
+          {{ item.name }}
+          <span v-if="item.qty" class="q-ml-xs text-caption opacity-80">
+            {{ item.qty }}{{ item.unit ? ' ' + item.unit : '' }}
+          </span>
+          <q-tooltip v-if="item.expires_on">
+            {{ expiryLabel(item) }}
+          </q-tooltip>
         </q-chip>
       </div>
     </div>
 
     <!-- Empty state -->
-    <div v-else class="q-mt-xl text-center text-grey-6">
+    <div v-else-if="pantry.pantryLoaded" class="q-mt-xl text-center text-grey-6">
       <q-icon name="kitchen" size="64px" />
       <div class="q-mt-sm">Add ingredients to find recipes</div>
     </div>
 
     <!-- Footer controls -->
     <div class="q-mt-xl">
-      <!-- Staples toggle (F04) -->
+      <!-- Use-it-up toggle (F14) -->
+      <q-item class="q-px-none">
+        <q-item-section>
+          <q-item-label>Use-it-up mode</q-item-label>
+          <q-item-label caption>Prioritize recipes using soon-expiring ingredients</q-item-label>
+        </q-item-section>
+        <q-item-section side>
+          <q-toggle v-model="pantry.useItUp" color="warning" />
+        </q-item-section>
+      </q-item>
+
+      <!-- Staples toggle -->
       <q-item class="q-px-none">
         <q-item-section>
           <q-item-label>Assume common staples</q-item-label>
-          <q-item-label caption>
-            {{ staplesCaption }}
-          </q-item-label>
+          <q-item-label caption>{{ staplesCaption }}</q-item-label>
         </q-item-section>
         <q-item-section side>
           <q-toggle v-model="staplesOn" color="primary" />
         </q-item-section>
       </q-item>
 
-      <!-- Staple chips — editable list (F04.4) -->
+      <!-- Staple chips — editable list -->
       <div v-if="pantry.staplesOn" class="q-mb-sm q-pl-xs">
         <div class="text-caption text-grey-6 q-mb-xs">Tap to exclude:</div>
         <div v-if="!pantry.staplesLoaded" class="q-gutter-xs">
@@ -127,21 +147,67 @@
         @click="findRecipes"
       />
     </div>
+
+    <!-- Edit quantity / expiry dialog -->
+    <q-dialog v-model="editDialog.open" position="bottom">
+      <q-card style="min-width: 320px; max-width: 480px; width: 100%">
+        <q-card-section class="q-pb-sm">
+          <div class="text-subtitle1 text-weight-medium">{{ editDialog.name }}</div>
+        </q-card-section>
+        <q-card-section class="q-pt-none">
+          <div class="row q-gutter-sm">
+            <q-input
+              v-model.number="editDialog.qty"
+              outlined
+              dense
+              label="Qty"
+              type="number"
+              min="0"
+              step="0.25"
+              class="col"
+            />
+            <q-input
+              v-model="editDialog.unit"
+              outlined
+              dense
+              label="Unit"
+              placeholder="pcs, g, tbsp…"
+              class="col"
+            />
+          </div>
+          <q-input
+            v-model="editDialog.expires_on"
+            outlined
+            dense
+            label="Expires on"
+            type="date"
+            class="q-mt-sm"
+          />
+        </q-card-section>
+        <q-card-actions align="right" class="q-pt-none q-pr-md q-pb-md">
+          <q-btn flat label="Cancel" v-close-popup />
+          <q-btn flat label="Save" color="primary" @click="void saveEdit()" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useIngredientSearch } from '@/composables/useIngredientSearch'
 import { usePantryStore } from '@/stores/pantryStore'
+import type { PantryItem } from '@/stores/pantryStore'
 import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
 
 const router = useRouter()
 const pantry = usePantryStore()
-const { results, loading, notFound, search, clear } = useIngredientSearch()
+const { results, loading: searchLoading, notFound, search, clear } = useIngredientSearch()
 
 const searchQuery = ref('')
+
+// ── Staples ───────────────────────────────────────────────────────────────────
 
 const staplesOn = computed({
   get: () => pantry.staplesOn,
@@ -156,10 +222,14 @@ const staplesCaption = computed(() => {
   return `${enabled} of ${pantry.loadedStaples.length} assumed`
 })
 
+// ── Search ─────────────────────────────────────────────────────────────────────
+
 const visibleResults = computed(() => results.value.filter((r) => !pantry.isSelected(r.id)))
 
-// Load staples list as soon as toggle is on
-onMounted(() => void pantry.fetchStaples())
+onMounted(() => {
+  void Promise.all([pantry.fetchPantryItems(), pantry.fetchStaples()])
+})
+
 watch(
   () => pantry.staplesOn,
   (on) => {
@@ -181,11 +251,53 @@ function clearSearch(): void {
   clear()
 }
 
-function selectIngredient(item: IngredientSearchResult): void {
-  pantry.add(item)
+async function selectIngredient(item: IngredientSearchResult): Promise<void> {
+  await pantry.addItem(item)
   searchQuery.value = ''
   clear()
 }
+
+// ── Expiry helpers ────────────────────────────────────────────────────────────
+
+function expiryLabel(item: PantryItem): string {
+  if (!item.expires_on) return ''
+  const days = pantry.daysUntilExpiry(item.expires_on)
+  if (days < 0) return 'Expired'
+  if (days === 0) return 'Expires today'
+  if (days === 1) return 'Expires tomorrow'
+  return `Expires in ${days} days`
+}
+
+// ── Edit dialog ───────────────────────────────────────────────────────────────
+
+const editDialog = reactive({
+  open: false,
+  ingredient_id: '',
+  name: '',
+  qty: null as number | null,
+  unit: '',
+  expires_on: '',
+})
+
+function openEditDialog(item: PantryItem): void {
+  editDialog.ingredient_id = item.ingredient_id
+  editDialog.name = item.name
+  editDialog.qty = item.qty
+  editDialog.unit = item.unit ?? ''
+  editDialog.expires_on = item.expires_on ?? ''
+  editDialog.open = true
+}
+
+async function saveEdit(): Promise<void> {
+  await pantry.updateItem(editDialog.ingredient_id, {
+    qty: editDialog.qty || null,
+    unit: editDialog.unit.trim() || null,
+    expires_on: editDialog.expires_on || null,
+  })
+  editDialog.open = false
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
 
 function findRecipes(): void {
   void router.push('/results')
