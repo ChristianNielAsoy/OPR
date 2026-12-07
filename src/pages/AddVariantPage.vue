@@ -2,6 +2,50 @@
   <q-page class="q-pa-md">
     <div class="text-h5 text-weight-bold q-mb-lg">{{ isEdit ? 'Edit Recipe' : 'New Recipe' }}</div>
 
+    <!-- Quick import (F37) — only shown when adding, not editing -->
+    <q-expansion-item
+      v-if="!isEdit"
+      icon="content_paste"
+      label="Quick import from text / URL"
+      header-class="text-grey-7"
+      class="q-mb-lg rounded-borders"
+      style="border: 1px solid #e0e0e0"
+    >
+      <q-card flat>
+        <q-card-section>
+          <div class="text-caption text-grey-6 q-mb-xs">
+            Paste a recipe in plain text. Steps (numbered lines) and source URL are extracted
+            automatically. Ingredients still need to be added manually.
+          </div>
+          <q-input
+            v-model="importText"
+            outlined
+            type="textarea"
+            autogrow
+            placeholder="Paste recipe text here..."
+            class="q-mb-sm"
+          />
+          <q-btn
+            unelevated
+            no-caps
+            color="primary"
+            label="Import"
+            :disable="!importText.trim()"
+            @click="runImport"
+          />
+          <div v-if="importRef" class="q-mt-sm">
+            <div class="text-caption text-grey-6 q-mb-xs">
+              Reference (ingredients not yet added):
+            </div>
+            <pre
+              class="text-body2 bg-grey-2 rounded-borders q-pa-sm"
+              style="white-space: pre-wrap; max-height: 200px; overflow-y: auto"
+              >{{ importRef }}</pre>
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-expansion-item>
+
     <q-form @submit.prevent="save" ref="formRef">
       <!-- ── Dish ─────────────────────────────────────────────────────────── -->
       <div class="text-subtitle1 text-weight-medium q-mb-sm">Dish</div>
@@ -330,6 +374,44 @@ const form = reactive({
   ingredients: [] as IngredientRow[],
   steps: [''],
 })
+
+// ── Quick import (F37) ───────────────────────────────────────────────────────
+
+const importText = ref('')
+const importRef = ref('')
+
+function runImport(): void {
+  const text = importText.value.trim()
+  if (!text) return
+
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+
+  // Extract URL — set as source
+  const urlMatch = text.match(/https?:\/\/\S+/)
+  if (urlMatch) {
+    form.source_url = urlMatch[0]
+    form.status = 'sourced'
+  } else {
+    form.status = 'draft'
+  }
+
+  // Dish name: first non-URL, non-trivially-short line
+  const title = lines.find((l) => !l.match(/^https?:\/\//) && l.length > 3)
+  if (title && !form.dishName) form.dishName = title
+
+  // Steps: lines starting with a number + period/paren
+  const stepLines = lines.filter((l) => /^\d+[.)]\s+\S/.test(l))
+  if (stepLines.length > 0) {
+    form.steps = stepLines.map((l) => l.replace(/^\d+[.)]\s+/, ''))
+  }
+
+  // Store remaining text as reference for manual ingredient entry
+  const stepSet = new Set(stepLines)
+  importRef.value = lines.filter((l) => !stepSet.has(l) && l !== title).join('\n')
+}
 
 // ── Options ──────────────────────────────────────────────────────────────────
 
