@@ -10,6 +10,7 @@ export interface CookEntry {
 
 export function useCookedLog() {
   const lastCook = ref<CookEntry | null>(null)
+  const allCooks = ref<CookEntry[]>([])
 
   async function fetchLastCook(variantId: string): Promise<void> {
     const { data } = await supabase
@@ -20,6 +21,21 @@ export function useCookedLog() {
       .limit(1)
       .maybeSingle()
     lastCook.value = data as CookEntry | null
+  }
+
+  async function fetchAllCooks(variantId: string): Promise<void> {
+    const { data } = await supabase
+      .from('cooked_log')
+      .select('id, cooked_on, rating, note')
+      .eq('variant_id', variantId)
+      .order('cooked_on', { ascending: false })
+    allCooks.value = (data as CookEntry[]) ?? []
+    if (allCooks.value.length > 0) lastCook.value = allCooks.value[0] ?? null
+  }
+
+  function pushCook(entry: CookEntry): void {
+    allCooks.value = [entry, ...allCooks.value]
+    lastCook.value = entry
   }
 
   async function logCook(
@@ -44,9 +60,9 @@ export function useCookedLog() {
       .select('id, cooked_on, rating, note')
       .single()
     if (error || !data) return false
-    lastCook.value = data as CookEntry
+    pushCook(data as CookEntry)
     return true
   }
 
-  return { lastCook, fetchLastCook, logCook }
+  return { lastCook, allCooks, fetchLastCook, fetchAllCooks, logCook }
 }

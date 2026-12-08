@@ -157,15 +157,34 @@
         </q-card-section>
       </q-card>
 
-      <!-- Last cooked (F33) -->
-      <div v-if="lastCook" class="text-caption text-grey-6 q-mb-md row items-center q-gutter-xs">
-        <q-icon name="restaurant" size="14px" />
-        <span>Last cooked {{ lastCook.cooked_on }}</span>
-        <span v-if="lastCook.rating">
-          <q-rating :model-value="lastCook.rating" size="xs" color="warning" readonly />
-        </span>
-        <span v-if="lastCook.note" class="text-italic">"{{ lastCook.note }}"</span>
-      </div>
+      <!-- Cook history (F33) -->
+      <q-expansion-item
+        v-if="allCooks.length > 0"
+        dense
+        class="q-mb-md"
+        header-class="q-px-none text-caption text-grey-6"
+        :label="`Cooked ${allCooks.length}× — last ${lastCook?.cooked_on ?? ''}`"
+        icon="restaurant"
+      >
+        <q-list dense class="q-pl-sm">
+          <q-item v-for="cook in allCooks" :key="cook.id" class="q-px-none q-py-xs">
+            <q-item-section>
+              <div class="row items-center q-gutter-xs text-caption text-grey-7">
+                <q-icon name="calendar_today" size="11px" />
+                <span>{{ cook.cooked_on }}</span>
+                <q-rating
+                  v-if="cook.rating"
+                  :model-value="cook.rating"
+                  size="xs"
+                  color="warning"
+                  readonly
+                />
+                <span v-if="cook.note" class="text-italic text-grey-5">"{{ cook.note }}"</span>
+              </div>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-expansion-item>
 
       <!-- Servings stepper (F08) -->
       <div class="row items-center q-mb-md">
@@ -804,7 +823,7 @@ const pantry = usePantryStore()
 
 const collectionsStore = useCollectionsStore()
 const { isFav, fetchFav, toggleFav } = useFavorites()
-const { lastCook, fetchLastCook, logCook } = useCookedLog()
+const { lastCook, allCooks, fetchAllCooks, logCook } = useCookedLog()
 const { noteBody, noteId, fetchNote, saveNote, deleteNote } = useVariantNotes()
 const { savedSwaps, fetchSavedSwaps, saveSwap, removeSavedSwap } = useSavedSwaps()
 
@@ -1281,7 +1300,7 @@ async function loadVariant(id: string): Promise<void> {
     dish?.id ? loadSiblings(dish.id) : Promise.resolve(),
     ingredientIds.length > 0 ? loadSwaps(ingredientIds) : Promise.resolve(),
     fetchFav(id),
-    fetchLastCook(id),
+    fetchAllCooks(id),
     fetchNote(id),
     ingredientIds.length > 0 ? fetchSavedSwaps(ingredientIds) : Promise.resolve(),
     loadSimilar(id, ingredientIds),
