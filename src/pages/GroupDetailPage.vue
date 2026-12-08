@@ -9,6 +9,18 @@
         <div class="text-h5 text-weight-bold col">{{ groupName }}</div>
         <q-btn
           flat
+          dense
+          no-caps
+          icon="kitchen"
+          color="primary"
+          size="sm"
+          label="From pantry"
+          @click="$router.push(`/results?group=${encodeURIComponent(groupName)}`)"
+        >
+          <q-tooltip>Find cookable recipes from this group</q-tooltip>
+        </q-btn>
+        <q-btn
+          flat
           round
           dense
           icon="add"

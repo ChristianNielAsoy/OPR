@@ -295,7 +295,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/boot/supabase'
 import { useMatchVariants } from '@/composables/useMatchVariants'
 import { usePantryStore } from '@/stores/pantryStore'
@@ -306,6 +306,7 @@ import type { MatchResult, MatchBuckets } from '@/composables/useMatchVariants'
 import type { PantryItem } from '@/stores/pantryStore'
 
 const router = useRouter()
+const route = useRoute()
 const pantry = usePantryStore()
 const matchStore = useMatchStore()
 const grocery = useGroceryStore()
@@ -619,6 +620,10 @@ async function sortForUseItUp(bucketRef: MatchResult[]): Promise<void> {
 // ── Load ──────────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
+  // Pre-select group filter from query param (e.g. from GroupDetailPage)
+  const qGroup = route.query['group']
+  if (typeof qGroup === 'string' && qGroup) filterGroup.value = qGroup
+
   await Promise.all([pantry.fetchPantryItems(), pantry.fetchStaples()])
   await match(pantry.pantryIdsForMatch, false, maxMissing.value)
 
