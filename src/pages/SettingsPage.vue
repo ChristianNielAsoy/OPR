@@ -64,6 +64,34 @@
       </q-list>
     </q-card>
 
+    <!-- Stats -->
+    <div class="text-subtitle2 text-grey-6 text-uppercase q-mb-sm">Your stats</div>
+    <q-card flat bordered class="q-mb-lg">
+      <q-card-section>
+        <div v-if="statsLoading" class="row q-gutter-md">
+          <q-skeleton v-for="n in 4" :key="n" type="text" width="80px" />
+        </div>
+        <div v-else class="row q-gutter-lg">
+          <div class="column items-center">
+            <div class="text-h5 text-weight-bold text-primary">{{ stats.variants }}</div>
+            <div class="text-caption text-grey-6">recipes</div>
+          </div>
+          <div class="column items-center">
+            <div class="text-h5 text-weight-bold text-positive">{{ stats.cooked }}</div>
+            <div class="text-caption text-grey-6">cooks</div>
+          </div>
+          <div class="column items-center">
+            <div class="text-h5 text-weight-bold text-negative">{{ stats.favorites }}</div>
+            <div class="text-caption text-grey-6">favorites</div>
+          </div>
+          <div class="column items-center">
+            <div class="text-h5 text-weight-bold text-warning">{{ stats.pantry }}</div>
+            <div class="text-caption text-grey-6">pantry items</div>
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <!-- About -->
     <div class="text-subtitle2 text-grey-6 text-uppercase q-mb-sm">About</div>
     <q-card flat bordered>
@@ -79,7 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, reactive } from 'vue'
 import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
 import { useCollectionsStore } from '@/stores/collectionsStore'
@@ -95,6 +123,25 @@ const groceryStore = useGroceryStore()
 const exporting = ref(false)
 const importing = ref(false)
 const importFileInput = ref<HTMLInputElement | null>(null)
+
+// ── Stats ──────────────────────────────────────────────────────────────────────
+
+const statsLoading = ref(true)
+const stats = reactive({ variants: 0, cooked: 0, favorites: 0, pantry: 0 })
+
+onMounted(async () => {
+  const [varRes, cookRes, favRes, pantryRes] = await Promise.all([
+    supabase.from('variants').select('id', { count: 'exact', head: true }),
+    supabase.from('cooked_log').select('id', { count: 'exact', head: true }),
+    supabase.from('favorites').select('variant_id', { count: 'exact', head: true }),
+    supabase.from('pantry_items').select('id', { count: 'exact', head: true }),
+  ])
+  stats.variants = varRes.count ?? 0
+  stats.cooked = cookRes.count ?? 0
+  stats.favorites = favRes.count ?? 0
+  stats.pantry = pantryRes.count ?? 0
+  statsLoading.value = false
+})
 
 function triggerImport(): void {
   importFileInput.value?.click()
