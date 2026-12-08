@@ -25,7 +25,13 @@
     </q-banner>
 
     <!-- Filter chips — appear only when results exist -->
-    <div v-if="results.length > 0" class="q-mt-sm">
+    <div v-if="activeResults.length > 0" class="q-mt-sm">
+      <!-- Browse category banner -->
+      <div v-if="browsingCategory" class="row items-center q-mb-xs q-gutter-xs">
+        <q-icon name="category" color="secondary" size="14px" />
+        <span class="text-caption text-weight-medium">{{ browsingCategory }}</span>
+        <q-btn flat dense round icon="close" size="xs" color="grey-6" @click="clearAll" />
+      </div>
       <!-- Group filter -->
       <div class="q-gutter-xs">
         <q-chip
@@ -70,11 +76,12 @@
     </div>
 
     <!-- Result count -->
-    <div v-if="results.length > 0" class="text-caption text-grey-6 q-mt-sm">
+    <div v-if="activeResults.length > 0" class="text-caption text-grey-6 q-mt-sm">
       {{ filteredResults.length
-      }}{{ filteredResults.length !== results.length ? ` of ${results.length}` : '' }} result{{
-        filteredResults.length !== 1 ? 's' : ''
+      }}{{
+        filteredResults.length !== activeResults.length ? ` of ${activeResults.length}` : ''
       }}
+      result{{ filteredResults.length !== 1 ? 's' : '' }}
     </div>
 
     <!-- Results (F06.4 — labeled as dish / variant / ingredient) -->
@@ -124,7 +131,7 @@
 
     <!-- Filter removed all results -->
     <div
-      v-else-if="results.length > 0 && filteredResults.length === 0"
+      v-else-if="activeResults.length > 0 && filteredResults.length === 0"
       class="text-center text-grey-6 q-mt-md"
     >
       No results match the selected filter.
@@ -144,8 +151,8 @@
       />
     </div>
 
-    <!-- Empty / initial state with recent searches -->
-    <div v-else-if="!loading && !notFound">
+    <!-- Empty / initial state with recent searches + category browse -->
+    <div v-else-if="!loading && !browseLoading && !notFound">
       <div v-if="recentSearches.length > 0" class="q-mt-md">
         <div class="text-caption text-grey-6 q-mb-xs">Recent searches</div>
         <div class="q-gutter-xs">
@@ -163,7 +170,30 @@
           </q-chip>
         </div>
       </div>
-      <div v-else class="text-center q-mt-xl text-grey-6">
+
+      <!-- Browse by meal type (F45) -->
+      <div v-if="availableCategories.length > 0" class="q-mt-md">
+        <div class="text-caption text-grey-6 q-mb-xs">Browse by meal type</div>
+        <div class="q-gutter-xs">
+          <q-chip
+            v-for="cat in availableCategories"
+            :key="cat"
+            clickable
+            dense
+            :color="browsingCategory === cat ? 'secondary' : undefined"
+            :outline="browsingCategory !== cat"
+            icon="category"
+            @click="void browseCategory(cat)"
+          >
+            {{ cat }}
+          </q-chip>
+        </div>
+      </div>
+
+      <div
+        v-if="recentSearches.length === 0 && availableCategories.length === 0"
+        class="text-center q-mt-xl text-grey-6"
+      >
         <q-icon name="menu_book" size="64px" />
         <div class="q-mt-sm">Search by dish name, variant, or ingredient</div>
       </div>
@@ -172,10 +202,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVariantSearch } from '@/composables/useVariantSearch'
 import { supabase } from '@/boot/supabase'
+import type { VariantSearchResult } from '@/composables/useVariantSearch'
 
 const router = useRouter()
 const { results, loading, notFound, search, clear } = useVariantSearch()
@@ -189,8 +220,81 @@ const categoryByVariant = ref<Record<string, string | null>>({})
 // cooked count per variant_id
 const cookedByVariant = ref<Record<string, number>>({})
 
+// ── Category browse (F45) ─────────────────────────────────────────────────────
+
+const availableCategories = ref<string[]>([])
+const browsingCategory = ref<string | null>(null)
+const browseResults = ref<VariantSearchResult[]>([])
+const browseLoading = ref(false)
+
+onMounted(async () => {
+  const { data } = await supabase.from('dishes').select('category').not('category', 'is', null)
+  availableCategories.value = [
+    ...new Set(
+      ((data ?? []) as { category: string | null }[])
+        .map((r) => r.category)
+        .filter(Boolean) as string[],
+    ),
+  ].sort()
+})
+
+async function browseCategory(cat: string): Promise<void> {
+  if (browsingCategory.value === cat) {
+    browsingCategory.value = null
+    browseResults.value = []
+    return
+  }
+  browseLoading.value = true
+  browsingCategory.value = cat
+  filterGroup.value = null
+  filterStatus.value = null
+  filterCategory.value = null
+  categoryByVariant.value = {}
+  cookedByVariant.value = {}
+
+  const { data: dishData } = await supabase.from('dishes').select('id').eq('category', cat)
+  const dishIds = ((dishData ?? []) as { id: string }[]).map((d) => d.id)
+
+  if (dishIds.length === 0) {
+    browseResults.value = []
+    browseLoading.value = false
+    return
+  }
+
+  const { data } = await supabase
+    .from('variants')
+    .select(
+      `id, title, status,
+       dish:dishes!dish_id(name),
+       grp:groups!group_id(name)`,
+    )
+    .in('dish_id', dishIds)
+    .order('title')
+
+  browseResults.value = ((data ?? []) as any[]).map((v) => ({
+    variant_id: v.id as string,
+    variant_title: v.title as string,
+    dish_name: (v.dish as { name: string } | null)?.name ?? '',
+    group_name: (v.grp as { name: string } | null)?.name ?? null,
+    status: v.status as string,
+    result_type: 'dish' as const,
+  }))
+
+  // Set category for all browse results
+  for (const r of browseResults.value) {
+    categoryByVariant.value[r.variant_id] = cat
+  }
+
+  void fetchCookedCounts()
+  browseLoading.value = false
+}
+
+const activeResults = computed(() => (browsingCategory.value ? browseResults.value : results.value))
+
 const groupOptions = computed(() => {
-  const names = [...new Set(results.value.map((r) => r.group_name).filter(Boolean))] as string[]
+  const names = [
+    ...new Set(activeResults.value.map((r) => r.group_name).filter(Boolean)),
+  ] as string[]
   return names.sort()
 })
 
@@ -201,10 +305,10 @@ const categoryOptions = computed(() => {
   return cats
 })
 
-const hasTestedResults = computed(() => results.value.some((r) => r.status === 'tested'))
+const hasTestedResults = computed(() => activeResults.value.some((r) => r.status === 'tested'))
 
 const filteredResults = computed(() => {
-  return results.value.filter((r) => {
+  return activeResults.value.filter((r) => {
     if (filterGroup.value && r.group_name !== filterGroup.value) return false
     if (filterStatus.value && r.status !== filterStatus.value) return false
     if (filterCategory.value && categoryByVariant.value[r.variant_id] !== filterCategory.value)
@@ -228,7 +332,7 @@ async function fetchCategories(): Promise<void> {
 }
 
 async function fetchCookedCounts(): Promise<void> {
-  const ids = results.value.map((r) => r.variant_id)
+  const ids = activeResults.value.map((r) => r.variant_id)
   if (!ids.length) return
   const { data } = await supabase.from('cooked_log').select('variant_id').in('variant_id', ids)
   const map: Record<string, number> = {}
@@ -261,12 +365,15 @@ const recentSearches = ref<string[]>(loadRecent())
 
 async function onSearch(value: string | number | null): Promise<void> {
   const q = String(value ?? '').trim()
+  browsingCategory.value = null
+  browseResults.value = []
   if (q.length < 2) {
     clear()
     filterGroup.value = null
     filterStatus.value = null
     filterCategory.value = null
     categoryByVariant.value = {}
+    cookedByVariant.value = {}
     return
   }
   await search(q)
@@ -280,6 +387,8 @@ async function onSearch(value: string | number | null): Promise<void> {
 
 function clearAll(): void {
   clear()
+  browsingCategory.value = null
+  browseResults.value = []
   filterGroup.value = null
   filterStatus.value = null
   filterCategory.value = null
