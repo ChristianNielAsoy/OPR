@@ -16,7 +16,13 @@
     <!-- Day rows -->
     <div v-for="(label, day) in planner.dayLabels" :key="day" class="q-mb-md">
       <div class="row items-center q-mb-xs">
-        <div class="text-subtitle2 col text-weight-medium">{{ label }}</div>
+        <div
+          class="text-subtitle2 col text-weight-medium"
+          :class="day === todayIndex ? 'text-primary' : ''"
+        >
+          {{ label }}
+          <q-badge v-if="day === todayIndex" color="primary" class="q-ml-xs">Today</q-badge>
+        </div>
         <q-btn
           v-if="planner.getMeals(day).length > 0"
           flat
@@ -180,7 +186,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlannerStore } from '@/stores/plannerStore'
 import { useVariantSearch } from '@/composables/useVariantSearch'
@@ -191,6 +197,9 @@ import type { VariantSearchResult } from '@/composables/useVariantSearch'
 const router = useRouter()
 const planner = usePlannerStore()
 const grocery = useGroceryStore()
+
+// 0=Mon…6=Sun matching planner day index
+const todayIndex = computed(() => (new Date().getDay() + 6) % 7)
 const { results, loading: pickerLoading, search, clear } = useVariantSearch()
 const groceryLoading = ref(false)
 

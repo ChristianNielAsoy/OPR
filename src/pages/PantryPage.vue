@@ -22,6 +22,32 @@
       </template>
     </q-input>
 
+    <!-- Expiry warning banner -->
+    <q-banner
+      v-if="criticalExpiry.length > 0"
+      class="bg-negative text-white rounded-borders q-mt-sm"
+      dense
+    >
+      <template #avatar><q-icon name="warning" /></template>
+      Expiring soon:
+      <span v-for="item in criticalExpiry" :key="item.ingredient_id" class="q-ml-xs">
+        <strong>{{ item.name }}</strong>
+        <span class="text-caption q-ml-xs">({{ expiryLabel(item) }})</span>
+      </span>
+    </q-banner>
+    <q-banner
+      v-else-if="warningExpiry.length > 0"
+      class="bg-warning text-white rounded-borders q-mt-sm"
+      dense
+    >
+      <template #avatar><q-icon name="schedule" /></template>
+      Expiring this week:
+      <span v-for="item in warningExpiry" :key="item.ingredient_id" class="q-ml-xs">
+        {{ item.name }}
+        <span class="text-caption q-ml-xs">({{ expiryLabel(item) }})</span>
+      </span>
+    </q-banner>
+
     <!-- Not found banner -->
     <q-banner v-if="notFound" class="bg-warning q-mt-sm text-white rounded-borders" dense>
       <template #avatar><q-icon name="info" /></template>
@@ -302,6 +328,19 @@ async function selectIngredient(item: IngredientSearchResult): Promise<void> {
 }
 
 // ── Expiry helpers ────────────────────────────────────────────────────────────
+
+const criticalExpiry = computed(() =>
+  pantry.items.filter((i) => i.expires_on !== null && pantry.daysUntilExpiry(i.expires_on) <= 3),
+)
+
+const warningExpiry = computed(() =>
+  pantry.items.filter(
+    (i) =>
+      i.expires_on !== null &&
+      pantry.daysUntilExpiry(i.expires_on) > 3 &&
+      pantry.daysUntilExpiry(i.expires_on) <= 7,
+  ),
+)
 
 function expiryLabel(item: PantryItem): string {
   if (!item.expires_on) return ''
