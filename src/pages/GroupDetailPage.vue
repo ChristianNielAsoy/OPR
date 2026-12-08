@@ -6,7 +6,14 @@
 
     <template v-else>
       <div class="text-h5 text-weight-bold q-mb-xs">{{ groupName }}</div>
-      <div class="text-caption text-grey-6 q-mb-xs">{{ variants.length }} recipes</div>
+      <div class="text-caption text-grey-6 q-mb-xs row items-center q-gutter-xs">
+        <span>{{ variants.length }} recipes</span>
+        <span v-if="primaryArea">
+          <q-icon name="place" size="12px" />
+          {{ primaryArea.name }}
+          <span class="text-grey-5">({{ primaryArea.level }})</span>
+        </span>
+      </div>
 
       <!-- Signature ingredients (F26) -->
       <div v-if="signatureIngredients.length > 0" class="q-mb-md">
@@ -85,22 +92,33 @@ const loading = ref(true)
 const groupName = ref('')
 const variants = ref<VariantRow[]>([])
 const signatureIngredients = ref<string[]>([])
+const primaryArea = ref<{ name: string; level: string } | null>(null)
 
 function statusColor(s: string): string {
   return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
 }
 
 onMounted(async () => {
-  const [gRes, vRes] = await Promise.all([
+  const [gRes, vRes, aRes] = await Promise.all([
     supabase.from('groups').select('name').eq('id', groupId).single(),
     supabase
       .from('variants')
       .select('id, title, time_mins, technique, status, dish:dishes!dish_id(name)')
       .eq('group_id', groupId)
       .order('title'),
+    supabase
+      .from('group_areas')
+      .select('area:areas!area_code(name, level)')
+      .eq('group_id', groupId)
+      .eq('is_primary', true)
+      .limit(1)
+      .maybeSingle(),
   ])
 
   groupName.value = (gRes.data as { name: string } | null)?.name ?? ''
+
+  const areaRaw = (aRes.data as { area: { name: string; level: string } | null } | null)?.area
+  primaryArea.value = areaRaw ? { name: areaRaw.name, level: areaRaw.level } : null
 
   variants.value = ((vRes.data ?? []) as any[]).map((v) => ({
     id: v.id as string,
