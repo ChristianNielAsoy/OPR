@@ -80,10 +80,30 @@
       </div>
     </div>
 
-    <!-- Empty state -->
-    <div v-else-if="pantry.pantryLoaded" class="q-mt-xl text-center text-grey-6">
-      <q-icon name="kitchen" size="64px" />
-      <div class="q-mt-sm">Add ingredients to find recipes</div>
+    <!-- Empty state with popular quick-picks -->
+    <div v-else-if="pantry.pantryLoaded" class="q-mt-xl">
+      <div class="text-center text-grey-6 q-mb-md">
+        <q-icon name="kitchen" size="64px" />
+        <div class="q-mt-sm">Add ingredients to find recipes</div>
+      </div>
+      <div v-if="popularIngredients.length > 0">
+        <div class="text-caption text-grey-6 q-mb-xs text-center">
+          Quick-add popular ingredients:
+        </div>
+        <div class="q-gutter-xs flex flex-center">
+          <q-chip
+            v-for="ing in popularIngredients"
+            :key="ing.id"
+            clickable
+            dense
+            outline
+            color="primary"
+            @click="void selectIngredient(ing)"
+          >
+            {{ ing.name }}
+          </q-chip>
+        </div>
+      </div>
     </div>
 
     <!-- Footer controls -->
@@ -196,6 +216,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { supabase } from '@/boot/supabase'
 import { useIngredientSearch } from '@/composables/useIngredientSearch'
 import { usePantryStore } from '@/stores/pantryStore'
 import type { PantryItem } from '@/stores/pantryStore'
@@ -226,9 +247,32 @@ const staplesCaption = computed(() => {
 
 const visibleResults = computed(() => results.value.filter((r) => !pantry.isSelected(r.id)))
 
+// Popular ingredients (quick-pick for empty pantry state)
+const popularIngredients = ref<IngredientSearchResult[]>([])
+
 onMounted(() => {
-  void Promise.all([pantry.fetchPantryItems(), pantry.fetchStaples()])
+  void Promise.all([pantry.fetchPantryItems(), pantry.fetchStaples(), loadPopularIngredients()])
 })
+
+async function loadPopularIngredients(): Promise<void> {
+  const { data } = await supabase
+    .from('variant_ingredients')
+    .select('ingredient:ingredient_master!ingredient_id(id, name)')
+    .in('role', ['main', 'aromatic'])
+    .eq('optional', false)
+
+  const counts: Record<string, { id: string; name: string; n: number }> = {}
+  for (const row of (data ?? []) as any[]) {
+    const ing = row.ingredient as { id: string; name: string } | null
+    if (!ing) continue
+    if (!counts[ing.id]) counts[ing.id] = { id: ing.id, name: ing.name, n: 0 }
+    counts[ing.id]!.n++
+  }
+  popularIngredients.value = Object.values(counts)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 15)
+    .map(({ id, name }) => ({ id, name, matched_via: name }))
+}
 
 watch(
   () => pantry.staplesOn,
