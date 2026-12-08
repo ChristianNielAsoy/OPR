@@ -147,14 +147,46 @@
         </div>
       </div>
 
+      <!-- Max missing control (F02.5) -->
+      <div class="row items-center q-mb-sm q-gutter-xs">
+        <div class="text-caption text-grey-6">Max missing:</div>
+        <q-btn
+          flat
+          dense
+          round
+          icon="remove"
+          size="xs"
+          color="grey-6"
+          :disable="maxMissing <= 0 || loading"
+          @click="
+            maxMissing--
+            void rerun()
+          "
+        />
+        <span class="text-caption text-weight-medium" style="min-width: 16px; text-align: center">{{
+          maxMissing
+        }}</span>
+        <q-btn
+          flat
+          dense
+          round
+          icon="add"
+          size="xs"
+          color="grey-6"
+          :disable="maxMissing >= 5 || loading"
+          @click="
+            maxMissing++
+            void rerun()
+          "
+        />
+      </div>
+
       <!-- Match count summary -->
       <div class="text-caption text-grey-6 q-mb-sm">
         {{ allCards.length }} recipe{{ allCards.length !== 1 ? 's' : '' }} matched
         <span v-if="hasFilters">
           ·
-          {{
-            filtered.cook_now.length + filtered.missing_few.length + filtered.needs_swap.length
-          }}
+          {{ filtered.cook_now.length + filtered.missing_few.length + filtered.needs_swap.length }}
           shown
         </span>
       </div>
@@ -278,6 +310,18 @@ const pantry = usePantryStore()
 const matchStore = useMatchStore()
 const grocery = useGroceryStore()
 const { buckets, loading, noMatches, match } = useMatchVariants()
+
+// ── Max missing (F02.5) ───────────────────────────────────────────────────────
+
+const maxMissing = ref(2)
+
+async function rerun(): Promise<void> {
+  await match(pantry.pantryIdsForMatch, false, maxMissing.value)
+  const all = [...buckets.value.cook_now, ...buckets.value.missing_few, ...buckets.value.needs_swap]
+  matchStore.setResults(all)
+  void enrichWithSiblings(all)
+  void enrichWithMeta(all)
+}
 
 // ── Filters (F20) ─────────────────────────────────────────────────────────────
 
@@ -576,7 +620,7 @@ async function sortForUseItUp(bucketRef: MatchResult[]): Promise<void> {
 
 onMounted(async () => {
   await Promise.all([pantry.fetchPantryItems(), pantry.fetchStaples()])
-  await match(pantry.pantryIdsForMatch, false)
+  await match(pantry.pantryIdsForMatch, false, maxMissing.value)
 
   const all = [...buckets.value.cook_now, ...buckets.value.missing_few, ...buckets.value.needs_swap]
   matchStore.setResults(all)
