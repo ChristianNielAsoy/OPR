@@ -26,7 +26,7 @@
 
     <template v-else>
       <!-- Group filter chips -->
-      <div v-if="groupOptions.length > 1" class="q-mb-md q-gutter-xs">
+      <div v-if="groupOptions.length > 1" class="q-mb-xs q-gutter-xs">
         <q-chip
           v-for="g in groupOptions"
           :key="g"
@@ -38,6 +38,24 @@
         >
           {{ g }}
         </q-chip>
+      </div>
+
+      <!-- Sort control -->
+      <div v-if="items.length > 1" class="row items-center q-mb-md q-mt-xs">
+        <div class="text-caption text-grey-6 q-mr-sm">Sort:</div>
+        <q-btn-toggle
+          v-model="sortKey"
+          flat
+          no-caps
+          dense
+          size="sm"
+          :options="[
+            { label: 'Name', value: 'name' },
+            { label: 'Most cooked', value: 'cooked' },
+            { label: 'Status', value: 'status' },
+          ]"
+          toggle-color="primary"
+        />
       </div>
 
       <!-- Favorites -->
@@ -184,15 +202,27 @@ const loading = ref(true)
 const items = ref<FavItem[]>([])
 const recentlyCooked = ref<CookEntry[]>([])
 const filterGroup = ref<string | null>(null)
+const sortKey = ref<'name' | 'cooked' | 'status'>('name')
 
 const groupOptions = computed(() => {
   const names = [...new Set(items.value.map((i) => i.group_name).filter(Boolean))] as string[]
   return names.sort()
 })
 
-const filteredItems = computed(() =>
-  filterGroup.value ? items.value.filter((i) => i.group_name === filterGroup.value) : items.value,
-)
+const filteredItems = computed(() => {
+  let list = filterGroup.value
+    ? items.value.filter((i) => i.group_name === filterGroup.value)
+    : [...items.value]
+  if (sortKey.value === 'cooked') {
+    list = list.sort((a, b) => b.cooked_count - a.cooked_count)
+  } else if (sortKey.value === 'status') {
+    const ord: Record<string, number> = { tested: 0, sourced: 1, draft: 2 }
+    list = list.sort((a, b) => (ord[a.status] ?? 3) - (ord[b.status] ?? 3))
+  } else {
+    list = list.sort((a, b) => a.dish_name.localeCompare(b.dish_name))
+  }
+  return list
+})
 
 function statusColor(s: string): string {
   return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
@@ -245,7 +275,10 @@ onMounted(async () => {
     const { data: cData } = await supabase
       .from('cooked_log')
       .select('variant_id')
-      .in('variant_id', rawFavs.map((f) => f.variant_id))
+      .in(
+        'variant_id',
+        rawFavs.map((f) => f.variant_id),
+      )
     for (const row of (cData ?? []) as { variant_id: string }[]) {
       const f = rawFavs.find((r) => r.variant_id === row.variant_id)
       if (f) f.cooked_count++
