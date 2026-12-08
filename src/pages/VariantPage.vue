@@ -1307,6 +1307,8 @@ function exportMarkdown(): void {
     '',
     ...(meta ? [meta, ''] : []),
     `**Servings:** ${targetServings.value}`,
+    ...(v.source_url ? ['', `*Source: ${v.source_url}*`] : []),
+    ...(noteBody.value ? ['', `> ${noteBody.value}`] : []),
     '',
     '## Ingredients',
     '',
@@ -1315,6 +1317,8 @@ function exportMarkdown(): void {
     '## Steps',
     '',
     ...steps,
+    '',
+    '*Regional attribution is approximate.*',
   ]
   void navigator.clipboard.writeText(lines.join('\n')).then(() => {
     $q.notify({ type: 'positive', message: 'Copied as Markdown', icon: 'content_copy' })
