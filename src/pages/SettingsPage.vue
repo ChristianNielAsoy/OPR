@@ -84,10 +84,14 @@ import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
 import { useCollectionsStore } from '@/stores/collectionsStore'
 import { usePlannerStore } from '@/stores/plannerStore'
+import { usePantryStore } from '@/stores/pantryStore'
+import { useGroceryStore } from '@/stores/groceryStore'
 
 const $q = useQuasar()
 const collectionsStore = useCollectionsStore()
 const plannerStore = usePlannerStore()
+const pantryStore = usePantryStore()
+const groceryStore = useGroceryStore()
 const exporting = ref(false)
 const importing = ref(false)
 const importFileInput = ref<HTMLInputElement | null>(null)
@@ -115,12 +119,10 @@ async function onImportFile(evt: Event): Promise<void> {
     }
     if (Array.isArray(payload['favorites']) && payload['favorites'].length > 0) {
       tasks.push(
-        supabase
-          .from('favorites')
-          .upsert(payload['favorites'] as object[], {
-            onConflict: 'user_id,variant_id',
-            ignoreDuplicates: true,
-          }),
+        supabase.from('favorites').upsert(payload['favorites'] as object[], {
+          onConflict: 'user_id,variant_id',
+          ignoreDuplicates: true,
+        }),
       )
     }
     if (Array.isArray(payload['cooked_log']) && payload['cooked_log'].length > 0) {
@@ -137,12 +139,10 @@ async function onImportFile(evt: Event): Promise<void> {
     }
     if (Array.isArray(payload['saved_swaps']) && payload['saved_swaps'].length > 0) {
       tasks.push(
-        supabase
-          .from('saved_swaps')
-          .upsert(payload['saved_swaps'] as object[], {
-            onConflict: 'user_id,ingredient_id',
-            ignoreDuplicates: true,
-          }),
+        supabase.from('saved_swaps').upsert(payload['saved_swaps'] as object[], {
+          onConflict: 'user_id,ingredient_id',
+          ignoreDuplicates: true,
+        }),
       )
     }
 
@@ -156,6 +156,25 @@ async function onImportFile(evt: Event): Promise<void> {
     if (payload['planner'] && typeof payload['planner'] === 'object') {
       const p = payload['planner'] as { week?: number; plan?: typeof plannerStore.plan }
       if (p.plan) plannerStore.$patch({ plan: p.plan })
+    }
+    if (payload['pantry_prefs'] && typeof payload['pantry_prefs'] === 'object') {
+      const prefs = payload['pantry_prefs'] as {
+        staples_on?: boolean
+        excluded_staple_ids?: string[]
+        use_it_up?: boolean
+      }
+      if (typeof prefs.staples_on === 'boolean') {
+        if (pantryStore.staplesOn !== prefs.staples_on) pantryStore.toggleStaples()
+      }
+      if (Array.isArray(prefs.excluded_staple_ids)) {
+        pantryStore.$patch({ excludedStapleIds: prefs.excluded_staple_ids })
+      }
+      if (typeof prefs.use_it_up === 'boolean') {
+        if (pantryStore.useItUp !== prefs.use_it_up) pantryStore.useItUp = prefs.use_it_up
+      }
+    }
+    if (payload['grocery_items'] && Array.isArray(payload['grocery_items'])) {
+      groceryStore.$patch({ items: payload['grocery_items'] as typeof groceryStore.items })
     }
 
     $q.notify({ type: 'positive', message: 'Backup restored successfully.' })
@@ -185,6 +204,12 @@ async function exportAll(): Promise<void> {
         week: plannerStore.week,
         plan: plannerStore.plan,
       },
+      pantry_prefs: {
+        staples_on: pantryStore.staplesOn,
+        excluded_staple_ids: pantryStore.excludedStapleIds,
+        use_it_up: pantryStore.useItUp,
+      },
+      grocery_items: groceryStore.items,
       pantry_items: pantryRes.data ?? [],
       favorites: favsRes.data ?? [],
       cooked_log: logRes.data ?? [],
