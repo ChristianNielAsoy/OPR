@@ -21,6 +21,23 @@
     </div>
 
     <template v-else>
+      <!-- Cook-the-region progress (F49) -->
+      <div v-if="totalGroupsWithRecipes > 0" class="q-mb-lg">
+        <div class="row items-center q-mb-xs">
+          <div class="text-caption text-grey-6 col">
+            Explored {{ cookedGroupsCount }} of {{ totalGroupsWithRecipes }} groups
+          </div>
+          <div class="text-caption text-grey-5">{{ progressPct }}%</div>
+        </div>
+        <q-linear-progress
+          :value="cookedGroupsCount / totalGroupsWithRecipes"
+          color="positive"
+          track-color="grey-3"
+          size="6px"
+          rounded
+        />
+      </div>
+
       <!-- Try something new (F22) — groups with no cooked recipes -->
       <div v-if="newGroups.length > 0" class="q-mb-lg">
         <div class="row items-center q-mb-sm q-gutter-xs">
@@ -161,6 +178,16 @@ function islandGroupFromCode(code: string | null): string {
 
 const newGroups = computed(() =>
   groups.value.filter((g) => g.variant_count > 0 && g.cooked_count === 0),
+)
+
+const totalGroupsWithRecipes = computed(
+  () => groups.value.filter((g) => g.variant_count > 0).length,
+)
+const cookedGroupsCount = computed(() => groups.value.filter((g) => g.cooked_count > 0).length)
+const progressPct = computed(() =>
+  totalGroupsWithRecipes.value
+    ? Math.round((cookedGroupsCount.value / totalGroupsWithRecipes.value) * 100)
+    : 0,
 )
 
 function byTier(tier: number): GroupItem[] {
