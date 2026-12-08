@@ -235,6 +235,14 @@
             style="min-width: 72px"
           />
           <q-input v-model="ing.prep_note" outlined dense label="Prep note" class="col" />
+          <q-input
+            v-model="ing.section"
+            outlined
+            dense
+            label="Section"
+            placeholder="marinade, sauce…"
+            class="col"
+          />
           <q-select
             v-model="ing.role"
             :options="roleOptions"
@@ -334,6 +342,7 @@ interface IngredientRow {
   qty: number | null
   unit: string
   prep_note: string
+  section: string
   role: 'main' | 'aromatic' | 'seasoning' | 'garnish'
   optional: boolean
   scalable: boolean
@@ -458,6 +467,7 @@ function addIngredient(item: IngredientSearchResult): void {
     qty: null,
     unit: '',
     prep_note: '',
+    section: '',
     role: 'main',
     optional: false,
     scalable: true,
@@ -503,7 +513,7 @@ async function loadVariant(id: string): Promise<void> {
       dish:dishes!dish_id ( id, name, description ),
       group_id,
       variant_ingredients (
-        id, qty, unit, prep_note, role, optional, scalable,
+        id, qty, unit, prep_note, section, role, optional, scalable,
         ingredient:ingredient_master!ingredient_id ( id, name )
       ),
       steps ( step_order, body )
@@ -534,6 +544,7 @@ async function loadVariant(id: string): Promise<void> {
     qty: number | null
     unit: string | null
     prep_note: string | null
+    section: string | null
     role: string
     optional: boolean
     scalable: boolean
@@ -548,6 +559,7 @@ async function loadVariant(id: string): Promise<void> {
       qty: vi.qty,
       unit: vi.unit ?? '',
       prep_note: vi.prep_note ?? '',
+      section: vi.section ?? '',
       role: vi.role as IngredientRow['role'],
       optional: vi.optional,
       scalable: vi.scalable,
@@ -635,6 +647,7 @@ async function save(): Promise<void> {
           qty: ing.qty ?? null,
           unit: ing.unit.trim() || null,
           prep_note: ing.prep_note.trim() || null,
+          section: ing.section.trim() || null,
           role: ing.role,
           optional: ing.optional,
           scalable: ing.scalable,
