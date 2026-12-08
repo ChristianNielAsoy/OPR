@@ -130,6 +130,16 @@
       </div>
 
       <div class="row q-gutter-sm q-mb-sm">
+        <q-input
+          v-model="form.flavorTags"
+          outlined
+          label="Flavor tags"
+          hint="Comma-separated: sour, garlicky, rich…"
+          class="col"
+        />
+      </div>
+
+      <div class="row q-gutter-sm q-mb-sm">
         <q-select
           v-model="form.status"
           :options="statusOptions"
@@ -380,6 +390,7 @@ const form = reactive({
   technique: '',
   status: 'draft' as 'draft' | 'sourced' | 'tested',
   source_url: '',
+  flavorTags: '',
   ingredients: [] as IngredientRow[],
   steps: [''],
 })
@@ -509,7 +520,7 @@ async function loadVariant(id: string): Promise<void> {
     .from('variants')
     .select(
       `
-      id, title, base_servings, time_mins, technique, authenticity, status, source_url,
+      id, title, base_servings, time_mins, technique, authenticity, status, source_url, flavor_tags,
       dish:dishes!dish_id ( id, name, description ),
       group_id,
       variant_ingredients (
@@ -538,6 +549,7 @@ async function loadVariant(id: string): Promise<void> {
   form.technique = data.technique ?? ''
   form.status = (data.status as 'draft' | 'sourced' | 'tested') ?? 'draft'
   form.source_url = (data.source_url as string | null) ?? ''
+  form.flavorTags = (data.flavor_tags as string | null) ?? ''
 
   type RawVI = {
     id: string
@@ -620,6 +632,7 @@ async function save(): Promise<void> {
       technique: form.technique.trim() || null,
       status: form.status,
       source_url: form.source_url.trim() || null,
+      flavor_tags: form.flavorTags.trim() || null,
     }
 
     let savedVariantId: string

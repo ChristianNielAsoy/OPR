@@ -7,16 +7,47 @@
     </div>
 
     <template v-else>
+      <!-- Group filter chips -->
+      <div v-if="groupOptions.length > 1" class="q-mb-md q-gutter-xs">
+        <q-chip
+          v-for="g in groupOptions"
+          :key="g"
+          clickable
+          dense
+          :color="filterGroup === g ? 'primary' : undefined"
+          :outline="filterGroup !== g"
+          @click="filterGroup = filterGroup === g ? null : g"
+        >
+          {{ g }}
+        </q-chip>
+      </div>
+
       <!-- Favorites -->
-      <div v-if="items.length === 0" class="text-center q-mt-xl text-grey-6">
+      <div
+        v-if="filteredItems.length === 0 && items.length === 0"
+        class="text-center q-mt-xl text-grey-6"
+      >
         <q-icon name="favorite_border" size="64px" />
         <div class="q-mt-sm">No favorites yet.</div>
         <div class="text-body2 q-mt-xs">Tap the ♡ on any recipe to save it here.</div>
       </div>
 
+      <div v-else-if="filteredItems.length === 0" class="text-center q-mt-xl text-grey-6">
+        No favorites in this group.
+        <q-btn
+          flat
+          dense
+          no-caps
+          size="sm"
+          color="primary"
+          label="Clear filter"
+          @click="filterGroup = null"
+        />
+      </div>
+
       <div v-else>
         <q-card
-          v-for="item in items"
+          v-for="item in filteredItems"
           :key="item.variant_id"
           flat
           bordered
@@ -95,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { supabase } from '@/boot/supabase'
 
 interface FavItem {
@@ -117,6 +148,16 @@ interface CookEntry {
 const loading = ref(true)
 const items = ref<FavItem[]>([])
 const recentlyCooked = ref<CookEntry[]>([])
+const filterGroup = ref<string | null>(null)
+
+const groupOptions = computed(() => {
+  const names = [...new Set(items.value.map((i) => i.group_name).filter(Boolean))] as string[]
+  return names.sort()
+})
+
+const filteredItems = computed(() =>
+  filterGroup.value ? items.value.filter((i) => i.group_name === filterGroup.value) : items.value,
+)
 
 onMounted(async () => {
   const [favRes, cookRes] = await Promise.all([
