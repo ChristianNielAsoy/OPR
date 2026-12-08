@@ -19,10 +19,19 @@
         <q-tooltip>Copy as text</q-tooltip>
       </q-btn>
       <q-btn
-        v-if="tickedCount > 0"
+        v-if="grocery.items.length > 0 && tickedCount < grocery.items.length"
         flat
         no-caps
         icon="done_all"
+        color="grey-6"
+        label="Tick all"
+        @click="tickAll"
+      />
+      <q-btn
+        v-if="tickedCount > 0"
+        flat
+        no-caps
+        icon="remove_done"
         color="grey-6"
         label="Clear ticked"
         @click="grocery.clearTicked()"
@@ -143,6 +152,12 @@ function addManual(): void {
   if (!name) return
   grocery.addMany([name], '')
   manualItem.value = ''
+}
+
+function tickAll(): void {
+  grocery.items.forEach((item) => {
+    if (!grocery.isTicked(item.name)) grocery.toggle(item.name)
+  })
 }
 
 const tickedCount = computed(() => grocery.items.filter((i) => grocery.isTicked(i.name)).length)
