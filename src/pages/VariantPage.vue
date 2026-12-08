@@ -525,7 +525,7 @@
     <div
       v-if="cookMode && variant"
       class="fixed-full column items-center justify-center bg-white q-pa-xl"
-      style="z-index: 100"
+      style="z-index: 100; overflow-y: auto"
     >
       <div class="text-caption text-grey-6 q-mb-sm">
         Step {{ currentStep + 1 }} of {{ variant.steps.length }}
@@ -540,15 +540,73 @@
       <div class="text-h5 text-center q-mb-xl" style="max-width: 600px">
         {{ variant.steps[currentStep]?.body }}
       </div>
+
+      <!-- Cook timer -->
+      <div class="q-mb-lg text-center">
+        <div v-if="timerSecs > 0" class="q-mb-sm">
+          <div
+            class="text-h4 text-weight-bold"
+            :class="timerSecs <= 10 ? 'text-negative' : 'text-primary'"
+          >
+            {{ timerDisplay }}
+          </div>
+          <div class="q-gutter-sm q-mt-xs">
+            <q-btn
+              flat
+              dense
+              no-caps
+              size="sm"
+              :icon="timerRunning ? 'pause' : 'play_arrow'"
+              :label="timerRunning ? 'Pause' : 'Resume'"
+              color="primary"
+              @click="toggleTimer"
+            />
+            <q-btn
+              flat
+              dense
+              no-caps
+              size="sm"
+              icon="stop"
+              label="Stop"
+              color="grey-6"
+              @click="stopTimer"
+            />
+          </div>
+        </div>
+        <div v-else class="q-gutter-xs">
+          <div class="text-caption text-grey-6 q-mb-xs">Set timer:</div>
+          <q-btn
+            v-for="mins in [5, 10, 15, 30]"
+            :key="mins"
+            outline
+            dense
+            no-caps
+            size="sm"
+            color="grey-7"
+            :label="`${mins}m`"
+            @click="startTimer(mins * 60)"
+          />
+          <q-btn
+            outline
+            dense
+            no-caps
+            size="sm"
+            color="grey-7"
+            label="Custom"
+            @click="timerPickerOpen = true"
+          />
+        </div>
+      </div>
+
       <div class="row q-gutter-md">
-        <q-btn v-if="currentStep > 0" flat icon="arrow_back" label="Prev" @click="currentStep--" />
+        <q-btn v-if="currentStep > 0" flat icon="arrow_back" label="Prev" @click="prevStep" />
         <q-btn
           v-if="currentStep < variant.steps.length - 1"
           unelevated
           color="primary"
           icon-right="arrow_forward"
           label="Next step"
-          @click="currentStep++"
+          @click="nextStep"
         />
         <q-btn
           v-else
@@ -558,6 +616,7 @@
           label="All done!"
           @click="
             cookMode = false
+            stopTimer()
             openLogDialog()
           "
         />
@@ -569,8 +628,44 @@
         color="grey-5"
         label="Exit cook mode"
         class="q-mt-xl"
-        @click="cookMode = false"
+        @click="
+          cookMode = false
+          stopTimer()
+        "
       />
+
+      <!-- Custom timer dialog -->
+      <q-dialog v-model="timerPickerOpen">
+        <q-card style="min-width: 240px">
+          <q-card-section class="q-pb-xs">
+            <div class="text-subtitle1">Set timer</div>
+          </q-card-section>
+          <q-card-section>
+            <div class="row q-gutter-sm items-center">
+              <q-input
+                v-model.number="customMinutes"
+                outlined
+                dense
+                type="number"
+                min="1"
+                max="120"
+                label="Minutes"
+                class="col"
+              />
+            </div>
+          </q-card-section>
+          <q-card-actions align="right">
+            <q-btn flat label="Cancel" v-close-popup />
+            <q-btn
+              flat
+              label="Start"
+              color="primary"
+              v-close-popup
+              @click="startTimer((customMinutes || 1) * 60)"
+            />
+          </q-card-actions>
+        </q-card>
+      </q-dialog>
     </div>
 
     <!-- ── Dialogs ─────────────────────────────────────────────────────────── -->
@@ -910,6 +1005,68 @@ function createAndAdd(): void {
 
 // Cook mode (F39)
 const cookMode = ref(false)
+
+// Cook timer
+const timerSecs = ref(0)
+const timerRunning = ref(false)
+const timerPickerOpen = ref(false)
+const customMinutes = ref(5)
+let timerInterval: ReturnType<typeof setInterval> | null = null
+
+const timerDisplay = computed(() => {
+  const m = Math.floor(timerSecs.value / 60)
+  const s = timerSecs.value % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+})
+
+function startTimer(seconds: number): void {
+  stopTimer()
+  timerSecs.value = seconds
+  timerRunning.value = true
+  timerInterval = setInterval(() => {
+    if (timerSecs.value <= 0) {
+      stopTimer()
+      $q.notify({ type: 'positive', message: 'Timer done!', icon: 'alarm', timeout: 5000 })
+      return
+    }
+    timerSecs.value--
+  }, 1000)
+}
+
+function toggleTimer(): void {
+  if (timerRunning.value) {
+    clearInterval(timerInterval!)
+    timerInterval = null
+    timerRunning.value = false
+  } else if (timerSecs.value > 0) {
+    timerRunning.value = true
+    timerInterval = setInterval(() => {
+      if (timerSecs.value <= 0) {
+        stopTimer()
+        $q.notify({ type: 'positive', message: 'Timer done!', icon: 'alarm', timeout: 5000 })
+        return
+      }
+      timerSecs.value--
+    }, 1000)
+  }
+}
+
+function stopTimer(): void {
+  if (timerInterval) clearInterval(timerInterval)
+  timerInterval = null
+  timerRunning.value = false
+  timerSecs.value = 0
+}
+
+function nextStep(): void {
+  currentStep.value++
+  stopTimer()
+}
+
+function prevStep(): void {
+  currentStep.value--
+  stopTimer()
+}
 
 // Unit guide (F41)
 const unitGuideOpen = ref(false)
