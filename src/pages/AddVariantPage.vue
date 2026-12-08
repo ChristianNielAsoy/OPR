@@ -552,6 +552,10 @@ onMounted(async () => {
 
   if (isEdit.value && variantId) {
     await loadVariant(variantId)
+  } else {
+    // Pre-fill group from query param (e.g. /add?group=<id>)
+    const queryGroup = route.query['group'] as string | undefined
+    if (queryGroup) form.groupId = queryGroup
   }
 })
 

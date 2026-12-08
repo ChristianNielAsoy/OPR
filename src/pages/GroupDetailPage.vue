@@ -8,6 +8,17 @@
       <div class="row items-center q-mb-xs">
         <div class="text-h5 text-weight-bold col">{{ groupName }}</div>
         <q-btn
+          flat
+          round
+          dense
+          icon="add"
+          color="primary"
+          size="sm"
+          @click="$router.push(`/add?group=${groupId}`)"
+        >
+          <q-tooltip>Add recipe to this group</q-tooltip>
+        </q-btn>
+        <q-btn
           v-if="variants.length > 0"
           flat
           dense
@@ -61,6 +72,15 @@
       <div v-if="variants.length === 0" class="text-center text-grey-6 q-mt-xl">
         <q-icon name="no_meals" size="48px" />
         <div class="q-mt-sm">No recipes for this group yet.</div>
+        <q-btn
+          flat
+          no-caps
+          icon="add"
+          color="primary"
+          label="Add recipe"
+          class="q-mt-sm"
+          @click="$router.push(`/add?group=${groupId}`)"
+        />
       </div>
 
       <div v-if="variants.length > 1" class="row items-center q-mb-sm">
