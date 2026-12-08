@@ -147,7 +147,8 @@
           </q-input>
         </q-card-section>
         <q-scroll-area style="height: 320px">
-          <q-list separator>
+          <!-- Search results -->
+          <q-list v-if="pickerSearch.length >= 2" separator>
             <q-item
               v-for="item in pickerResults"
               :key="item.variant_id"
@@ -162,19 +163,43 @@
                 <span class="text-caption text-grey-6">{{ item.group_name }}</span>
               </q-item-section>
             </q-item>
+            <q-item v-if="pickerResults.length === 0 && !pickerLoading">
+              <q-item-section class="text-grey-6 text-body2 text-center">
+                No results for "{{ pickerSearch }}"
+              </q-item-section>
+            </q-item>
           </q-list>
-          <div
-            v-if="pickerSearch.length >= 2 && pickerResults.length === 0 && !pickerLoading"
-            class="text-center text-grey-6 q-pa-md text-body2"
-          >
-            No results for "{{ pickerSearch }}"
-          </div>
-          <div
-            v-else-if="pickerSearch.length < 2"
-            class="text-center text-grey-6 q-pa-md text-body2"
-          >
-            Type at least 2 characters to search
-          </div>
+
+          <!-- Recent cooks shown when idle -->
+          <template v-else>
+            <div
+              v-if="recentVariants.length > 0"
+              class="text-caption text-grey-5 q-px-md q-pt-sm q-pb-xs"
+            >
+              Recently cooked
+            </div>
+            <q-list separator>
+              <q-item
+                v-for="item in recentVariants"
+                :key="item.variant_id"
+                clickable
+                @click="pickMeal(item)"
+              >
+                <q-item-section>
+                  <q-item-label class="text-weight-medium">{{ item.dish_name }}</q-item-label>
+                  <q-item-label caption>{{ item.variant_title }}</q-item-label>
+                </q-item-section>
+                <q-item-section v-if="item.group_name" side>
+                  <span class="text-caption text-grey-6">{{ item.group_name }}</span>
+                </q-item-section>
+              </q-item>
+              <q-item v-if="recentVariants.length === 0 && !pickerLoading">
+                <q-item-section class="text-grey-6 text-body2 text-center">
+                  Type to search recipes
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </template>
         </q-scroll-area>
         <q-card-actions align="right">
           <q-btn flat no-caps label="Cancel" color="grey-6" @click="pickerOpen = false" />
@@ -226,12 +251,50 @@ const pickerOpen = ref(false)
 const pickerDay = ref<number | null>(null)
 const pickerSearch = ref('')
 const pickerResults = ref<VariantSearchResult[]>([])
+const recentVariants = ref<VariantSearchResult[]>([])
+let recentLoaded = false
+
+async function loadRecentVariants(): Promise<void> {
+  if (recentLoaded) return
+  const { data } = await supabase
+    .from('cooked_log')
+    .select(
+      `variant_id,
+       variant:variants!variant_id(
+         title,
+         dish:dishes!dish_id(name),
+         grp:groups!group_id(name)
+       )`,
+    )
+    .order('cooked_on', { ascending: false })
+    .limit(20)
+
+  const seen = new Set<string>()
+  const rows: VariantSearchResult[] = []
+  for (const row of (data ?? []) as any[]) {
+    const vid = row.variant_id as string
+    if (seen.has(vid)) continue
+    seen.add(vid)
+    rows.push({
+      variant_id: vid,
+      variant_title: (row.variant as { title: string } | null)?.title ?? '',
+      dish_name: (row.variant?.dish as { name: string } | null)?.name ?? '',
+      group_name: (row.variant?.grp as { name: string } | null)?.name ?? null,
+      status: '',
+      result_type: 'dish',
+    })
+    if (rows.length >= 10) break
+  }
+  recentVariants.value = rows
+  recentLoaded = true
+}
 
 function openPicker(day: number): void {
   pickerDay.value = day
   pickerSearch.value = ''
   pickerResults.value = []
   pickerOpen.value = true
+  void loadRecentVariants()
 }
 
 async function onPickerSearch(value: string | number | null): Promise<void> {
