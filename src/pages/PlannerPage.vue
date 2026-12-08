@@ -101,6 +101,20 @@
           </span>
         </div>
       </div>
+
+      <!-- Grocery list generator -->
+      <div class="q-mt-md">
+        <q-btn
+          v-if="planner.totalMeals > 0"
+          unelevated
+          no-caps
+          icon="add_shopping_cart"
+          color="primary"
+          label="Add week's ingredients to grocery"
+          :loading="groceryLoading"
+          @click="addWeekToGrocery"
+        />
+      </div>
     </template>
 
     <!-- Recipe picker dialog -->
@@ -167,12 +181,18 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { usePlannerStore } from '@/stores/plannerStore'
 import { useVariantSearch } from '@/composables/useVariantSearch'
+import { useGroceryStore } from '@/stores/groceryStore'
+import { supabase } from '@/boot/supabase'
 import type { VariantSearchResult } from '@/composables/useVariantSearch'
 
+const router = useRouter()
 const planner = usePlannerStore()
+const grocery = useGroceryStore()
 const { results, loading: pickerLoading, search, clear } = useVariantSearch()
+const groceryLoading = ref(false)
 
 // ── Recipe picker ─────────────────────────────────────────────────────────────
 
@@ -207,5 +227,39 @@ function pickMeal(item: VariantSearchResult): void {
     variant_title: item.variant_title,
   })
   pickerOpen.value = false
+}
+
+// ── Grocery from weekly plan ───────────────────────────────────────────────────
+
+async function addWeekToGrocery(): Promise<void> {
+  const ids = planner.allVariantIds
+  if (!ids.length) return
+  groceryLoading.value = true
+
+  const { data } = await supabase
+    .from('variant_ingredients')
+    .select('variant_id, ingredient:ingredient_master!ingredient_id(name)')
+    .in('variant_id', ids)
+    .eq('optional', false)
+
+  const byVariant: Record<string, string[]> = {}
+  for (const row of (data ?? []) as any[]) {
+    const name = (row.ingredient as { name: string } | null)?.name
+    if (!name) continue
+    if (!byVariant[row.variant_id as string]) byVariant[row.variant_id as string] = []
+    byVariant[row.variant_id as string]!.push(name)
+  }
+
+  // Map variant_id → variant_title for labeling
+  const allMeals = Object.values(planner.plan).flat()
+  const titleById: Record<string, string> = {}
+  for (const m of allMeals) titleById[m.variant_id] = m.variant_title
+
+  for (const [vid, names] of Object.entries(byVariant)) {
+    grocery.addMany(names, titleById[vid] ?? '')
+  }
+
+  groceryLoading.value = false
+  void router.push('/grocery')
 }
 </script>
