@@ -18,6 +18,17 @@
           @keydown.escape="renaming = false"
         />
         <q-btn
+          v-if="variants.length > 1"
+          flat
+          dense
+          no-caps
+          icon="casino"
+          color="grey-6"
+          label="Surprise"
+          size="sm"
+          @click="surpriseMe"
+        />
+        <q-btn
           flat
           round
           dense
@@ -82,7 +93,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '@/boot/supabase'
 import { useCollectionsStore } from '@/stores/collectionsStore'
 
@@ -96,6 +107,7 @@ interface VariantRow {
 }
 
 const route = useRoute()
+const router = useRouter()
 const collectionId = route.params['id'] as string
 const cols = useCollectionsStore()
 
@@ -149,5 +161,11 @@ onMounted(async () => {
 function removeVariant(variantId: string): void {
   cols.removeVariant(collectionId, variantId)
   variants.value = variants.value.filter((v) => v.id !== variantId)
+}
+
+function surpriseMe(): void {
+  if (!variants.value.length) return
+  const pick = variants.value[Math.floor(Math.random() * variants.value.length)]!
+  void router.push(`/variant/${pick.id}`)
 }
 </script>
