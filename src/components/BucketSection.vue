@@ -50,17 +50,20 @@
           Have {{ card.have_main }} of {{ card.total_main }} main ingredients
         </div>
         <div class="q-mt-xs">
-          <!-- Missing items -->
+          <!-- Missing items — tap to add to grocery -->
           <q-chip
             v-for="name in card.missing_names"
             :key="name"
             dense
+            clickable
             color="negative"
             text-color="white"
-            icon="remove_circle_outline"
+            icon="add_shopping_cart"
             class="q-mr-xs"
+            @click.stop="addToGrocery(name, card.variant_title)"
           >
             {{ name }}
+            <q-tooltip>Add to grocery list</q-tooltip>
           </q-chip>
 
           <!-- Swap items -->
@@ -82,7 +85,9 @@
 </template>
 
 <script setup lang="ts">
+import { useQuasar } from 'quasar'
 import type { MatchResult } from '@/composables/useMatchVariants'
+import { useGroceryStore } from '@/stores/groceryStore'
 
 defineProps<{
   label: string
@@ -95,6 +100,9 @@ defineEmits<{
   open: [card: MatchResult]
 }>()
 
+const $q = useQuasar()
+const grocery = useGroceryStore()
+
 function statusColor(status: string): string {
   switch (status) {
     case 'tested':
@@ -104,5 +112,10 @@ function statusColor(status: string): string {
     default:
       return 'grey'
   }
+}
+
+function addToGrocery(name: string, fromVariant: string): void {
+  grocery.addMany([name], fromVariant)
+  $q.notify({ type: 'positive', message: `${name} added to grocery`, icon: 'shopping_cart' })
 }
 </script>
