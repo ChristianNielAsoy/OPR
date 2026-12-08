@@ -80,7 +80,12 @@
 
     <!-- Selected ingredients -->
     <div v-if="pantry.items.length > 0" class="q-mt-lg">
-      <div class="text-subtitle2 q-mb-sm">Your pantry</div>
+      <div class="row items-center q-mb-sm">
+        <div class="text-subtitle2 col">Your pantry</div>
+        <div class="text-caption text-grey-6">
+          {{ pantry.items.length }} item{{ pantry.items.length !== 1 ? 's' : '' }}
+        </div>
+      </div>
       <div v-if="!pantry.pantryLoaded" class="q-gutter-xs">
         <q-skeleton v-for="n in 4" :key="n" type="QChip" />
       </div>
