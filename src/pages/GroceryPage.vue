@@ -108,8 +108,21 @@
         </q-card>
       </div>
 
+      <!-- All done banner -->
+      <q-banner
+        v-if="tickedCount === grocery.items.length && grocery.items.length > 0"
+        class="bg-positive text-white rounded-borders q-mt-sm"
+        dense
+      >
+        <template #avatar><q-icon name="check_circle" /></template>
+        All done shopping!
+        <template #action>
+          <q-btn flat no-caps label="Clear ticked" @click="grocery.clearTicked()" />
+        </template>
+      </q-banner>
+
       <!-- Summary -->
-      <div class="text-caption text-grey-5 q-mt-sm">
+      <div v-else class="text-caption text-grey-5 q-mt-sm">
         {{ grocery.items.length - tickedCount }} remaining · {{ tickedCount }} got it
       </div>
     </div>
