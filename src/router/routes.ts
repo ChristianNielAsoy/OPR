@@ -15,6 +15,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'planner', component: () => import('@/pages/PlannerPage.vue') },
       { path: 'collections', component: () => import('@/pages/CollectionsPage.vue') },
       { path: 'collections/:id', component: () => import('@/pages/CollectionDetailPage.vue') },
+      { path: 'settings', component: () => import('@/pages/SettingsPage.vue') },
       { path: 'variant/:id', component: () => import('@/pages/VariantPage.vue') },
       { path: 'variant/:id/edit', component: () => import('@/pages/AddVariantPage.vue') },
       { path: 'add', component: () => import('@/pages/AddVariantPage.vue') },

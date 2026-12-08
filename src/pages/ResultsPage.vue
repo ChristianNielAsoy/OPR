@@ -76,6 +76,34 @@
             emit-value
             map-options
           />
+          <!-- Category filter -->
+          <q-select
+            v-if="categoryOptions.length > 0"
+            v-model="filterCategory"
+            :options="categoryOptions"
+            outlined
+            dense
+            clearable
+            label="Category"
+            style="min-width: 130px"
+            emit-value
+            map-options
+          />
+        </div>
+        <!-- Flavor filter chips -->
+        <div v-if="flavorOptions.length > 0" class="q-mt-xs q-gutter-xs">
+          <q-chip
+            v-for="opt in flavorOptions"
+            :key="opt.value"
+            clickable
+            dense
+            :color="filterFlavor === opt.value ? 'teal' : undefined"
+            :outline="filterFlavor !== opt.value"
+            :text-color="filterFlavor === opt.value ? 'white' : undefined"
+            @click="filterFlavor = filterFlavor === opt.value ? null : opt.value"
+          >
+            {{ opt.label }}
+          </q-chip>
         </div>
         <!-- Time filter chips -->
         <div class="q-mt-xs q-gutter-xs">
@@ -245,6 +273,8 @@ const filterGroup = ref<string | null>(null)
 const filterTechnique = ref<string | null>(null)
 const filterTime = ref<string | null>(null)
 const filterDiet = ref<string | null>(null)
+const filterCategory = ref<string | null>(null)
+const filterFlavor = ref<string | null>(null)
 
 // Diet filter — variant IDs that contain a disallowed ingredient for the selected diet
 const dietExcludeIds = ref<Set<string>>(new Set())
@@ -359,12 +389,33 @@ const techniqueOptions = computed(() => {
   return techs.sort().map((t) => ({ label: t, value: t }))
 })
 
+const categoryOptions = computed(() => {
+  const cats = [...new Set(allCards.value.map((c) => c.category).filter(Boolean))] as string[]
+  return cats.sort().map((c) => ({ label: c, value: c }))
+})
+
+const flavorOptions = computed(() => {
+  const tags = new Set<string>()
+  for (const card of allCards.value) {
+    if (card.flavor_tags) {
+      card.flavor_tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .forEach((t) => tags.add(t))
+    }
+  }
+  return [...tags].sort().map((t) => ({ label: t, value: t }))
+})
+
 const hasFilters = computed(
   () =>
     filterGroup.value !== null ||
     filterTechnique.value !== null ||
     filterTime.value !== null ||
-    filterDiet.value !== null,
+    filterDiet.value !== null ||
+    filterCategory.value !== null ||
+    filterFlavor.value !== null,
 )
 
 // Daily pick (F54) — consistent daily suggestion from cook_now, seeded by date
@@ -398,6 +449,14 @@ function passesFilter(card: MatchResult): boolean {
     if (filterTime.value === 'gt60' && (t === null || t <= 60)) return false
   }
   if (filterDiet.value && dietExcludeIds.value.has(card.variant_id)) return false
+  if (filterCategory.value && card.category !== filterCategory.value) return false
+  if (filterFlavor.value) {
+    const tags = (card.flavor_tags ?? '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+    if (!tags.includes(filterFlavor.value)) return false
+  }
   return true
 }
 
@@ -412,6 +471,33 @@ function clearFilters(): void {
   filterTechnique.value = null
   filterTime.value = null
   filterDiet.value = null
+  filterCategory.value = null
+  filterFlavor.value = null
+}
+
+// ── Category + flavor enrichment (F20) ───────────────────────────────────────
+
+async function enrichWithMeta(cards: MatchResult[]): Promise<void> {
+  if (!cards.length) return
+  const variantIds = cards.map((c) => c.variant_id)
+  const { data } = await supabase
+    .from('variants')
+    .select('id, flavor_tags, dish:dishes!dish_id(category)')
+    .in('id', variantIds)
+  const lookup: Record<string, { category: string | null; flavor_tags: string | null }> = {}
+  for (const row of (data ?? []) as any[]) {
+    lookup[row.id as string] = {
+      category: (row.dish as { category: string | null } | null)?.category ?? null,
+      flavor_tags: row.flavor_tags as string | null,
+    }
+  }
+  for (const card of cards) {
+    const meta = lookup[card.variant_id]
+    if (meta) {
+      card.category = meta.category
+      card.flavor_tags = meta.flavor_tags
+    }
+  }
 }
 
 // ── Sibling groups enrichment (F19) ───────────────────────────────────────────
@@ -463,6 +549,7 @@ onMounted(async () => {
   const all = [...buckets.value.cook_now, ...buckets.value.missing_few, ...buckets.value.needs_swap]
   matchStore.setResults(all)
   void enrichWithSiblings(all)
+  void enrichWithMeta(all)
 })
 
 function openVariant(card: MatchResult): void {

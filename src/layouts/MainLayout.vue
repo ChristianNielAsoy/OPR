@@ -16,6 +16,14 @@
           <q-badge v-if="groceryCount > 0" color="negative" floating>{{ groceryCount }}</q-badge>
         </q-btn>
         <q-btn v-if="showNavBtn" flat round dense icon="add" @click="$router.push('/add')" />
+        <q-btn
+          v-if="showNavBtn"
+          flat
+          round
+          dense
+          icon="settings"
+          @click="$router.push('/settings')"
+        />
       </q-toolbar>
     </q-header>
 

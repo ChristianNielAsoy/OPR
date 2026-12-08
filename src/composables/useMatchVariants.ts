@@ -18,6 +18,8 @@ export interface MatchResult {
   time_mins: number | null
   technique: string | null
   sibling_groups?: string[]
+  category?: string | null
+  flavor_tags?: string | null
 }
 
 export interface MatchBuckets {

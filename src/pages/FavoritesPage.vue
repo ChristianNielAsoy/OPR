@@ -76,6 +76,20 @@
           </q-card-section>
         </q-card>
       </div>
+      <!-- Collections shortcut (F44) -->
+      <q-separator class="q-mt-lg q-mb-sm" />
+      <q-item clickable class="rounded-borders" @click="$router.push('/collections')">
+        <q-item-section avatar>
+          <q-icon name="folder_special" color="accent" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label class="text-weight-medium">Collections</q-item-label>
+          <q-item-label caption>Handaan, Merienda, and your own groups</q-item-label>
+        </q-item-section>
+        <q-item-section side>
+          <q-icon name="chevron_right" color="grey-5" />
+        </q-item-section>
+      </q-item>
     </template>
   </q-page>
 </template>
