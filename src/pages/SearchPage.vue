@@ -24,10 +24,35 @@
       No recipes found for "{{ searchQuery }}". Try a different spelling.
     </q-banner>
 
+    <!-- Filter chips — appear only when results exist -->
+    <div v-if="results.length > 0" class="q-mt-sm q-gutter-xs">
+      <q-chip
+        v-for="g in groupOptions"
+        :key="g"
+        clickable
+        dense
+        :color="filterGroup === g ? 'primary' : undefined"
+        :outline="filterGroup !== g"
+        @click="filterGroup = filterGroup === g ? null : g"
+      >
+        {{ g }}
+      </q-chip>
+      <q-chip
+        v-if="hasTestedResults"
+        clickable
+        dense
+        :color="filterStatus === 'tested' ? 'positive' : undefined"
+        :outline="filterStatus !== 'tested'"
+        @click="filterStatus = filterStatus === 'tested' ? null : 'tested'"
+      >
+        tested only
+      </q-chip>
+    </div>
+
     <!-- Results (F06.4 — labeled as dish / variant / ingredient) -->
-    <q-list v-if="results.length > 0" class="q-mt-md" separator>
+    <q-list v-if="filteredResults.length > 0" class="q-mt-md" separator>
       <q-item
-        v-for="item in results"
+        v-for="item in filteredResults"
         :key="item.variant_id"
         clickable
         @click="openVariant(item.variant_id)"
@@ -85,13 +110,30 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVariantSearch } from '@/composables/useVariantSearch'
 
 const router = useRouter()
 const { results, loading, notFound, search, clear } = useVariantSearch()
 const searchQuery = ref('')
+const filterGroup = ref<string | null>(null)
+const filterStatus = ref<string | null>(null)
+
+const groupOptions = computed(() => {
+  const names = [...new Set(results.value.map((r) => r.group_name).filter(Boolean))] as string[]
+  return names.sort()
+})
+
+const hasTestedResults = computed(() => results.value.some((r) => r.status === 'tested'))
+
+const filteredResults = computed(() => {
+  return results.value.filter((r) => {
+    if (filterGroup.value && r.group_name !== filterGroup.value) return false
+    if (filterStatus.value && r.status !== filterStatus.value) return false
+    return true
+  })
+})
 
 const RECENT_KEY = 'chef_recent_searches'
 const MAX_RECENT = 8
@@ -118,10 +160,14 @@ async function onSearch(value: string | number | null): Promise<void> {
   const q = String(value ?? '').trim()
   if (q.length < 2) {
     clear()
+    filterGroup.value = null
+    filterStatus.value = null
     return
   }
   await search(q)
   saveRecent(q)
+  filterGroup.value = null
+  filterStatus.value = null
 }
 
 function applyRecent(term: string): void {
