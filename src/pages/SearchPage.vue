@@ -125,12 +125,22 @@
             <q-chip dense :color="typeColor(item.result_type)" text-color="white" size="sm">
               {{ item.result_type }}
             </q-chip>
-            <q-icon
-              v-if="favSet.has(item.variant_id)"
-              name="favorite"
-              color="negative"
-              size="14px"
-            />
+            <div class="row q-gutter-xs">
+              <q-icon
+                v-if="favSet.has(item.variant_id)"
+                name="favorite"
+                color="negative"
+                size="14px"
+              />
+              <q-icon
+                v-if="plannerSet.has(item.variant_id)"
+                name="event_note"
+                color="primary"
+                size="14px"
+              >
+                <q-tooltip>In this week's planner</q-tooltip>
+              </q-icon>
+            </div>
           </div>
         </q-item-section>
       </q-item>
@@ -212,10 +222,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVariantSearch } from '@/composables/useVariantSearch'
+import { usePlannerStore } from '@/stores/plannerStore'
 import { supabase } from '@/boot/supabase'
 import type { VariantSearchResult } from '@/composables/useVariantSearch'
 
 const router = useRouter()
+const plannerStore = usePlannerStore()
 const { results, loading, notFound, search, clear } = useVariantSearch()
 const searchQuery = ref('')
 const filterGroup = ref<string | null>(null)
@@ -228,6 +240,8 @@ const categoryByVariant = ref<Record<string, string | null>>({})
 const cookedByVariant = ref<Record<string, number>>({})
 // favorites set — loaded on mount
 const favSet = ref<Set<string>>(new Set())
+// planner set — derived from current week's plan
+const plannerSet = computed(() => new Set(plannerStore.allVariantIds))
 
 // ── Category browse (F45) ─────────────────────────────────────────────────────
 
