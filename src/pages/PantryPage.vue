@@ -82,9 +82,19 @@
     <div v-if="pantry.items.length > 0" class="q-mt-lg">
       <div class="row items-center q-mb-sm">
         <div class="text-subtitle2 col">Your pantry</div>
-        <div class="text-caption text-grey-6">
+        <div class="text-caption text-grey-6 q-mr-sm">
           {{ pantry.items.length }} item{{ pantry.items.length !== 1 ? 's' : '' }}
         </div>
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="delete_sweep"
+          color="grey-6"
+          size="sm"
+          label="Clear all"
+          @click="confirmClearAll"
+        />
       </div>
       <div v-if="!pantry.pantryLoaded" class="q-gutter-xs">
         <q-skeleton v-for="n in 4" :key="n" type="QChip" />
@@ -247,6 +257,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
 import { useIngredientSearch } from '@/composables/useIngredientSearch'
 import { usePantryStore } from '@/stores/pantryStore'
@@ -254,6 +265,7 @@ import type { PantryItem } from '@/stores/pantryStore'
 import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
 
 const router = useRouter()
+const $q = useQuasar()
 const pantry = usePantryStore()
 const { results, loading: searchLoading, notFound, search, clear } = useIngredientSearch()
 
@@ -387,6 +399,15 @@ async function saveEdit(): Promise<void> {
     expires_on: editDialog.expires_on || null,
   })
   editDialog.open = false
+}
+
+function confirmClearAll(): void {
+  $q.dialog({
+    title: 'Clear pantry',
+    message: 'Remove all ingredients from your pantry?',
+    cancel: true,
+    ok: { label: 'Clear all', color: 'negative', flat: true },
+  }).onOk(() => void pantry.clearAll())
 }
 
 // ── Navigation ────────────────────────────────────────────────────────────────

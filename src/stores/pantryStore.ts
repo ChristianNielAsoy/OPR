@@ -71,6 +71,13 @@ export const usePantryStore = defineStore('pantry', () => {
     items.value = items.value.filter((i) => i.ingredient_id !== ingredient_id)
   }
 
+  async function clearAll(): Promise<void> {
+    const ids = items.value.map((i) => i.id)
+    if (!ids.length) return
+    await supabase.from('pantry_items').delete().in('id', ids)
+    items.value = []
+  }
+
   async function updateItem(
     ingredient_id: string,
     patch: { qty?: number | null; unit?: string | null; expires_on?: string | null },
@@ -174,6 +181,7 @@ export const usePantryStore = defineStore('pantry', () => {
     fetchPantryItems,
     addItem,
     removeItem,
+    clearAll,
     updateItem,
     isSelected,
     staplesOn,
