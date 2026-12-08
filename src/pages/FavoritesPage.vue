@@ -134,7 +134,21 @@
                   </span>
                 </div>
               </div>
-              <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
+              <div class="column items-center">
+                <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="favorite"
+                  color="negative"
+                  size="xs"
+                  class="q-mt-xs"
+                  @click.stop="void unfavorite(item.variant_id)"
+                >
+                  <q-tooltip>Remove from favorites</q-tooltip>
+                </q-btn>
+              </div>
             </div>
           </q-card-section>
         </q-card>
@@ -265,6 +279,11 @@ function surpriseMe(): void {
   if (!pool.length) return
   const pick = pool[Math.floor(Math.random() * pool.length)]!
   void router.push(`/variant/${pick.variant_id}`)
+}
+
+async function unfavorite(variantId: string): Promise<void> {
+  await supabase.from('favorites').delete().eq('variant_id', variantId)
+  items.value = items.value.filter((i) => i.variant_id !== variantId)
 }
 
 onMounted(async () => {
