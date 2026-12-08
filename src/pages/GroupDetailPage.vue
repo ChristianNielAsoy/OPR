@@ -99,9 +99,32 @@
           toggle-color="primary"
         />
       </div>
+      <!-- Status filter -->
+      <div v-if="hasTestedVariants" class="q-mb-sm q-gutter-xs">
+        <q-chip
+          clickable
+          dense
+          :color="filterStatus === 'tested' ? 'positive' : undefined"
+          :outline="filterStatus !== 'tested'"
+          @click="filterStatus = filterStatus === 'tested' ? null : 'tested'"
+        >
+          tested only
+        </q-chip>
+        <q-chip
+          v-if="filterStatus"
+          clickable
+          dense
+          outline
+          color="grey-6"
+          icon="close"
+          @click="filterStatus = null"
+        >
+          clear
+        </q-chip>
+      </div>
 
       <q-card
-        v-for="v in sortedVariants"
+        v-for="v in visibleVariants"
         :key="v.id"
         flat
         bordered
@@ -162,10 +185,12 @@ const variants = ref<VariantRow[]>([])
 const signatureIngredients = ref<string[]>([])
 const primaryArea = ref<{ name: string; level: string } | null>(null)
 const sortKey = ref<'name' | 'time' | 'status'>('name')
+const filterStatus = ref<'tested' | null>(null)
 
 const statusOrder: Record<string, number> = { tested: 0, sourced: 1, draft: 2 }
 
 const cookedCount = computed(() => variants.value.filter((v) => v.cooked_count > 0).length)
+const hasTestedVariants = computed(() => variants.value.some((v) => v.status === 'tested'))
 
 const sortedVariants = computed(() => {
   const list = [...variants.value]
@@ -183,12 +208,18 @@ const sortedVariants = computed(() => {
   return list.sort((a, b) => a.dish_name.localeCompare(b.dish_name))
 })
 
+const visibleVariants = computed(() =>
+  filterStatus.value
+    ? sortedVariants.value.filter((v) => v.status === filterStatus.value)
+    : sortedVariants.value,
+)
+
 function statusColor(s: string): string {
   return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
 }
 
 function cookRandom(): void {
-  const pool = sortedVariants.value
+  const pool = visibleVariants.value
   if (!pool.length) return
   const pick = pool[Math.floor(Math.random() * pool.length)]!
   void router.push(`/variant/${pick.id}`)
