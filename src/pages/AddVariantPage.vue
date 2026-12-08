@@ -533,9 +533,22 @@ function removeStep(idx: number): void {
 // ── Load groups ──────────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  const { data } = await supabase.from('groups').select('id, name').order('name')
+  const [groupsRes, catsRes] = await Promise.all([
+    supabase.from('groups').select('id, name').order('name'),
+    supabase.from('dishes').select('category').not('category', 'is', null),
+  ])
 
-  groupOptions.value = (data ?? []) as GroupOption[]
+  groupOptions.value = (groupsRes.data ?? []) as GroupOption[]
+
+  const dbCats = [
+    ...new Set(
+      ((catsRes.data ?? []) as { category: string | null }[])
+        .map((r) => r.category)
+        .filter(Boolean) as string[],
+    ),
+  ]
+  const merged = [...new Set([...categoryOptions.value, ...dbCats])].sort()
+  categoryOptions.value = merged
 
   if (isEdit.value && variantId) {
     await loadVariant(variantId)
