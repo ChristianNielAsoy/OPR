@@ -91,7 +91,7 @@
       </div>
       <div v-else class="q-gutter-sm">
         <q-chip
-          v-for="item in pantry.items"
+          v-for="item in sortedPantryItems"
           :key="item.ingredient_id"
           removable
           :color="pantry.expiryColor(item)"
@@ -277,6 +277,10 @@ const staplesCaption = computed(() => {
 // ── Search ─────────────────────────────────────────────────────────────────────
 
 const visibleResults = computed(() => results.value.filter((r) => !pantry.isSelected(r.id)))
+
+const sortedPantryItems = computed(() =>
+  [...pantry.items].sort((a, b) => a.name.localeCompare(b.name)),
+)
 
 // Popular ingredients (quick-pick for empty pantry state)
 const popularIngredients = ref<IngredientSearchResult[]>([])

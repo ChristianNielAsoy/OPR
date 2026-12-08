@@ -74,6 +74,26 @@ export const usePlannerStore = defineStore('planner', () => {
     Object.values(plan.value).reduce((acc, meals) => acc + meals.length, 0),
   )
 
+  // e.g. "Dec 9–15"
+  const weekRange = computed(() => {
+    const [yearStr, wStr] = week.value.split('-W')
+    if (!yearStr || !wStr) return week.value
+    const y = parseInt(yearStr, 10)
+    const w = parseInt(wStr, 10)
+    const jan4 = new Date(y, 0, 4)
+    const startOfWeek1 = new Date(jan4)
+    startOfWeek1.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7))
+    const monday = new Date(startOfWeek1)
+    monday.setDate(startOfWeek1.getDate() + (w - 1) * 7)
+    const sunday = new Date(monday)
+    sunday.setDate(monday.getDate() + 6)
+    const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+    const startFmt = fmt.format(monday)
+    const endFmt =
+      sunday.getMonth() === monday.getMonth() ? String(sunday.getDate()) : fmt.format(sunday)
+    return `${startFmt}–${endFmt}`
+  })
+
   const allVariantIds = computed(() =>
     Object.values(plan.value)
       .flat()
@@ -83,6 +103,7 @@ export const usePlannerStore = defineStore('planner', () => {
   return {
     plan,
     week,
+    weekRange,
     dayLabels,
     getMeals,
     addMeal,

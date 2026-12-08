@@ -1,7 +1,10 @@
 <template>
   <q-page class="q-pa-md">
     <div class="row items-center q-mb-lg">
-      <div class="text-h5 text-weight-bold col">Week {{ planner.week }}</div>
+      <div class="text-h5 text-weight-bold col">
+        {{ planner.weekRange }}
+        <div class="text-caption text-grey-6 text-weight-regular">{{ planner.week }}</div>
+      </div>
       <q-btn
         v-if="planner.totalMeals > 0"
         flat
