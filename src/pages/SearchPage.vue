@@ -107,6 +107,10 @@
             <q-badge :color="statusColor(item.status)" class="text-capitalize q-ml-xs">
               {{ item.status }}
             </q-badge>
+            <span v-if="cookedByVariant[item.variant_id]" class="text-positive q-ml-xs">
+              <q-icon name="restaurant" size="11px" />
+              {{ cookedByVariant[item.variant_id] }}×
+            </span>
           </q-item-label>
         </q-item-section>
         <q-item-section side>
@@ -182,6 +186,8 @@ const filterCategory = ref<string | null>(null)
 
 // category per variant_id — populated after each search
 const categoryByVariant = ref<Record<string, string | null>>({})
+// cooked count per variant_id
+const cookedByVariant = ref<Record<string, number>>({})
 
 const groupOptions = computed(() => {
   const names = [...new Set(results.value.map((r) => r.group_name).filter(Boolean))] as string[]
@@ -221,6 +227,17 @@ async function fetchCategories(): Promise<void> {
   categoryByVariant.value = map
 }
 
+async function fetchCookedCounts(): Promise<void> {
+  const ids = results.value.map((r) => r.variant_id)
+  if (!ids.length) return
+  const { data } = await supabase.from('cooked_log').select('variant_id').in('variant_id', ids)
+  const map: Record<string, number> = {}
+  for (const row of (data ?? []) as { variant_id: string }[]) {
+    map[row.variant_id] = (map[row.variant_id] ?? 0) + 1
+  }
+  cookedByVariant.value = map
+}
+
 const RECENT_KEY = 'chef_recent_searches'
 const MAX_RECENT = 8
 
@@ -258,6 +275,7 @@ async function onSearch(value: string | number | null): Promise<void> {
   filterStatus.value = null
   filterCategory.value = null
   void fetchCategories()
+  void fetchCookedCounts()
 }
 
 function clearAll(): void {
@@ -266,6 +284,7 @@ function clearAll(): void {
   filterStatus.value = null
   filterCategory.value = null
   categoryByVariant.value = {}
+  cookedByVariant.value = {}
 }
 
 function applyRecent(term: string): void {
