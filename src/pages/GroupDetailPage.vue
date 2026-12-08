@@ -78,6 +78,9 @@
                 <q-badge :color="statusColor(v.status)" size="xs" class="text-capitalize">{{
                   v.status
                 }}</q-badge>
+                <span v-if="v.cooked_count > 0" class="text-positive">
+                  <q-icon name="restaurant" size="11px" /> cooked {{ v.cooked_count }}×
+                </span>
               </div>
             </div>
             <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
@@ -100,6 +103,7 @@ interface VariantRow {
   time_mins: number | null
   technique: string | null
   status: string
+  cooked_count: number
 }
 
 const route = useRoute()
@@ -156,17 +160,31 @@ onMounted(async () => {
   const areaRaw = (aRes.data as { area: { name: string; level: string } | null } | null)?.area
   primaryArea.value = areaRaw ? { name: areaRaw.name, level: areaRaw.level } : null
 
-  variants.value = ((vRes.data ?? []) as any[]).map((v) => ({
+  const rawVariants = ((vRes.data ?? []) as any[]).map((v) => ({
     id: v.id as string,
     title: v.title as string,
     dish_name: (v.dish as { name: string } | null)?.name ?? '',
     time_mins: v.time_mins as number | null,
     technique: v.technique as string | null,
     status: v.status as string,
+    cooked_count: 0,
   }))
 
+  // Load cook counts per variant
+  const variantIds = rawVariants.map((v) => v.id)
+  if (variantIds.length > 0) {
+    const { data: cData } = await supabase
+      .from('cooked_log')
+      .select('variant_id')
+      .in('variant_id', variantIds)
+    for (const row of (cData ?? []) as { variant_id: string }[]) {
+      const v = rawVariants.find((r) => r.id === row.variant_id)
+      if (v) v.cooked_count++
+    }
+  }
+  variants.value = rawVariants
+
   // Signature ingredients (F26): top ingredients by occurrence across this group's recipes
-  const variantIds = variants.value.map((v) => v.id)
   if (variantIds.length > 0) {
     const { data: ingData } = await supabase
       .from('variant_ingredients')
