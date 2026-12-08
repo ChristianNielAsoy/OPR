@@ -43,6 +43,9 @@
           <q-icon name="local_fire_department" size="14px" /> {{ variant.technique }}
         </span>
         <q-badge :color="statusColor" class="text-capitalize">{{ variant.status }}</q-badge>
+        <q-badge v-if="variant.dish_category" color="grey-3" text-color="grey-7">
+          {{ variant.dish_category }}
+        </q-badge>
         <!-- Authenticity label (F34) — only shown when non-traditional -->
         <q-badge
           v-if="variant.authenticity && variant.authenticity !== 'traditional'"
@@ -866,6 +869,7 @@ interface VariantDetail {
   title: string
   dish_name: string
   dish_description: string | null
+  dish_category: string | null
   dish_id: string
   group_name: string | null
   base_servings: number
@@ -1378,7 +1382,7 @@ async function loadVariant(id: string): Promise<void> {
     .select(
       `
       id, title, base_servings, time_mins, technique, status, authenticity, source_url, flavor_tags,
-      dish:dishes!dish_id ( id, name, description ),
+      dish:dishes!dish_id ( id, name, description, category ),
       grp:groups!group_id ( name ),
       variant_ingredients (
         id, qty, unit, prep_note, section, role, optional, scalable,
@@ -1398,7 +1402,12 @@ async function loadVariant(id: string): Promise<void> {
   }
 
   const raw = data as Record<string, unknown>
-  const dish = raw['dish'] as { id: string; name: string; description: string | null } | null
+  const dish = raw['dish'] as {
+    id: string
+    name: string
+    description: string | null
+    category: string | null
+  } | null
   const grp = raw['grp'] as { name: string } | null
 
   type RawVI = {
@@ -1436,6 +1445,7 @@ async function loadVariant(id: string): Promise<void> {
     title: data.title,
     dish_name: dish?.name ?? 'Unknown',
     dish_description: dish?.description ?? null,
+    dish_category: dish?.category ?? null,
     dish_id: dish?.id ?? '',
     group_name: grp?.name ?? null,
     base_servings: data.base_servings,
