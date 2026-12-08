@@ -17,7 +17,7 @@
     </div>
 
     <!-- Day rows -->
-    <div v-for="(label, day) in planner.dayLabels" :key="day" class="q-mb-md">
+    <div v-for="(label, day) in weekDates" :key="day" class="q-mb-md">
       <div class="row items-center q-mb-xs">
         <div
           class="text-subtitle2 col text-weight-medium"
@@ -87,15 +87,11 @@
       No meals planned yet. Add a recipe to any day above.
     </div>
     <template v-else>
-      <div
-        v-for="(label, day) in planner.dayLabels"
-        :key="'s' + day"
-        class="row items-start q-mb-xs"
-      >
+      <div v-for="(label, day) in weekDates" :key="'s' + day" class="row items-start q-mb-xs">
         <div
           v-if="planner.getMeals(day).length > 0"
           class="text-caption text-grey-6 q-mr-sm"
-          style="min-width: 32px"
+          style="min-width: 48px"
         >
           {{ label }}
         </div>
@@ -131,7 +127,7 @@
       <q-card style="min-width: 320px; max-width: 500px; width: 100%; max-height: 70vh">
         <q-card-section class="q-pb-xs">
           <div class="text-subtitle1 text-weight-medium">
-            Add meal for {{ pickerDay !== null ? planner.dayLabels[pickerDay] : '' }}
+            Add meal for {{ pickerDay !== null ? weekDates[pickerDay] : '' }}
           </div>
         </q-card-section>
         <q-card-section class="q-pt-xs">
@@ -203,6 +199,24 @@ const grocery = useGroceryStore()
 
 // 0=Mon…6=Sun matching planner day index
 const todayIndex = computed(() => (new Date().getDay() + 6) % 7)
+
+// Compute actual dates for each day of the week
+const weekDates = computed(() => {
+  const [yearStr, wStr] = planner.week.split('-W')
+  if (!yearStr || !wStr) return planner.dayLabels
+  const y = parseInt(yearStr, 10)
+  const w = parseInt(wStr, 10)
+  const jan4 = new Date(y, 0, 4)
+  const startOfWeek1 = new Date(jan4)
+  startOfWeek1.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7))
+  const monday = new Date(startOfWeek1)
+  monday.setDate(startOfWeek1.getDate() + (w - 1) * 7)
+  return planner.dayLabels.map((label, i) => {
+    const d = new Date(monday)
+    d.setDate(monday.getDate() + i)
+    return `${label} ${d.getDate()}`
+  })
+})
 const { results, loading: pickerLoading, search, clear } = useVariantSearch()
 const groceryLoading = ref(false)
 

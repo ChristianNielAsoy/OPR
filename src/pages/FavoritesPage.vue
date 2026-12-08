@@ -1,7 +1,12 @@
 <template>
   <q-page class="q-pa-md">
     <div class="row items-center q-mb-lg">
-      <div class="text-h5 text-weight-bold col">Favorites</div>
+      <div class="text-h5 text-weight-bold col">
+        Favorites
+        <span v-if="items.length > 0" class="text-caption text-grey-6 q-ml-xs">
+          ({{ items.length }})
+        </span>
+      </div>
       <q-btn
         v-if="items.length > 1"
         flat

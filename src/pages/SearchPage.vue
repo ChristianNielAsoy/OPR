@@ -69,8 +69,16 @@
       </div>
     </div>
 
+    <!-- Result count -->
+    <div v-if="results.length > 0" class="text-caption text-grey-6 q-mt-sm">
+      {{ filteredResults.length
+      }}{{ filteredResults.length !== results.length ? ` of ${results.length}` : '' }} result{{
+        filteredResults.length !== 1 ? 's' : ''
+      }}
+    </div>
+
     <!-- Results (F06.4 — labeled as dish / variant / ingredient) -->
-    <q-list v-if="filteredResults.length > 0" class="q-mt-md" separator>
+    <q-list v-if="filteredResults.length > 0" class="q-mt-xs" separator>
       <q-item
         v-for="item in filteredResults"
         :key="item.variant_id"
