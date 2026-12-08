@@ -141,7 +141,14 @@ const groupedItems = computed(() => {
     if (!map[key]) map[key] = []
     map[key]!.push(item)
   }
-  return Object.entries(map).map(([recipe, items]) => ({ recipe, items }))
+  return Object.entries(map).map(([recipe, items]) => ({
+    recipe,
+    items: [...items].sort((a, b) => {
+      const aT = grocery.isTicked(a.name) ? 1 : 0
+      const bT = grocery.isTicked(b.name) ? 1 : 0
+      return aT - bT
+    }),
+  }))
 })
 
 function copyAsText(): void {

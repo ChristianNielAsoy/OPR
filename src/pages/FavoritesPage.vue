@@ -1,6 +1,19 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="text-h5 text-weight-bold q-mb-lg">Favorites</div>
+    <div class="row items-center q-mb-lg">
+      <div class="text-h5 text-weight-bold col">Favorites</div>
+      <q-btn
+        v-if="items.length > 1"
+        flat
+        dense
+        no-caps
+        icon="casino"
+        color="grey-6"
+        label="Surprise me"
+        size="sm"
+        @click="surpriseMe"
+      />
+    </div>
 
     <div v-if="loading" class="flex flex-center q-mt-xl">
       <q-spinner-dots color="primary" size="48px" />
@@ -127,7 +140,10 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { supabase } from '@/boot/supabase'
+
+const router = useRouter()
 
 interface FavItem {
   variant_id: string
@@ -158,6 +174,13 @@ const groupOptions = computed(() => {
 const filteredItems = computed(() =>
   filterGroup.value ? items.value.filter((i) => i.group_name === filterGroup.value) : items.value,
 )
+
+function surpriseMe(): void {
+  const pool = filteredItems.value
+  if (!pool.length) return
+  const pick = pool[Math.floor(Math.random() * pool.length)]!
+  void router.push(`/variant/${pick.variant_id}`)
+}
 
 onMounted(async () => {
   const [favRes, cookRes] = await Promise.all([
