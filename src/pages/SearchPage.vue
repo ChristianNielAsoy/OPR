@@ -82,6 +82,27 @@
       </q-item>
     </q-list>
 
+    <!-- Filter removed all results -->
+    <div
+      v-else-if="results.length > 0 && filteredResults.length === 0"
+      class="text-center text-grey-6 q-mt-md"
+    >
+      No results match the selected filter.
+      <q-btn
+        flat
+        dense
+        no-caps
+        size="sm"
+        color="primary"
+        label="Clear filter"
+        class="q-ml-sm"
+        @click="
+          filterGroup = null
+          filterStatus = null
+        "
+      />
+    </div>
+
     <!-- Empty / initial state with recent searches -->
     <div v-else-if="!loading && !notFound">
       <div v-if="recentSearches.length > 0" class="q-mt-md">
