@@ -540,6 +540,26 @@ async function enrichWithSiblings(cards: MatchResult[]): Promise<void> {
   }
 }
 
+// ── Use-it-up sorting (F14) ───────────────────────────────────────────────────
+
+async function sortForUseItUp(bucketRef: MatchResult[]): Promise<void> {
+  const expiringIds = pantry.expiringItems.map((i) => i.ingredient_id)
+  if (!expiringIds.length) return
+  const variantIds = bucketRef.map((c) => c.variant_id)
+  if (!variantIds.length) return
+  const { data } = await supabase
+    .from('variant_ingredients')
+    .select('variant_id')
+    .in('variant_id', variantIds)
+    .in('ingredient_id', expiringIds)
+  const hitSet = new Set(((data ?? []) as { variant_id: string }[]).map((r) => r.variant_id))
+  bucketRef.sort((a, b) => {
+    const aHit = hitSet.has(a.variant_id) ? 1 : 0
+    const bHit = hitSet.has(b.variant_id) ? 1 : 0
+    return bHit - aHit
+  })
+}
+
 // ── Load ──────────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
@@ -550,6 +570,14 @@ onMounted(async () => {
   matchStore.setResults(all)
   void enrichWithSiblings(all)
   void enrichWithMeta(all)
+
+  if (pantry.useItUp && pantry.expiringItems.length > 0) {
+    await Promise.all([
+      sortForUseItUp(buckets.value.cook_now),
+      sortForUseItUp(buckets.value.missing_few),
+      sortForUseItUp(buckets.value.needs_swap),
+    ])
+  }
 })
 
 function openVariant(card: MatchResult): void {

@@ -74,5 +74,5 @@ const activeTab = computed(() => {
   if (route.path === '/planner') return 'planner'
   return 'pantry'
 })
-const groceryCount = computed(() => grocery.items.length)
+const groceryCount = computed(() => grocery.items.filter((i) => !grocery.isTicked(i.name)).length)
 </script>
