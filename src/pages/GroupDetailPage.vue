@@ -5,7 +5,20 @@
     </div>
 
     <template v-else>
-      <div class="text-h5 text-weight-bold q-mb-xs">{{ groupName }}</div>
+      <div class="row items-center q-mb-xs">
+        <div class="text-h5 text-weight-bold col">{{ groupName }}</div>
+        <q-btn
+          v-if="variants.length > 0"
+          flat
+          dense
+          no-caps
+          icon="casino"
+          color="grey-6"
+          size="sm"
+          label="Surprise"
+          @click="cookRandom"
+        />
+      </div>
       <div class="text-caption text-grey-6 q-mb-xs row items-center q-gutter-xs">
         <span>{{ variants.length }} recipes</span>
         <span v-if="primaryArea">
@@ -106,7 +119,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '@/boot/supabase'
 
 interface VariantRow {
@@ -120,6 +133,7 @@ interface VariantRow {
 }
 
 const route = useRoute()
+const router = useRouter()
 const groupId = route.params['id'] as string
 
 const loading = ref(true)
@@ -151,6 +165,13 @@ const sortedVariants = computed(() => {
 
 function statusColor(s: string): string {
   return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
+}
+
+function cookRandom(): void {
+  const pool = sortedVariants.value
+  if (!pool.length) return
+  const pick = pool[Math.floor(Math.random() * pool.length)]!
+  void router.push(`/variant/${pick.id}`)
 }
 
 onMounted(async () => {

@@ -135,6 +135,7 @@
         @click="
           filterGroup = null
           filterStatus = null
+          filterCategory = null
         "
       />
     </div>
