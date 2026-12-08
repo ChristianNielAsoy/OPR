@@ -78,8 +78,19 @@
               <div class="col">
                 <div class="text-subtitle2 text-weight-medium">{{ item.dish_name }}</div>
                 <div class="text-body2 text-grey-7">{{ item.variant_title }}</div>
-                <div v-if="item.group_name" class="text-caption text-grey-6 q-mt-xs">
-                  <q-icon name="place" size="12px" /> {{ item.group_name }}
+                <div class="row items-center q-gutter-xs q-mt-xs text-caption text-grey-6">
+                  <span v-if="item.group_name">
+                    <q-icon name="place" size="12px" /> {{ item.group_name }}
+                  </span>
+                  <span v-if="item.time_mins">
+                    <q-icon name="schedule" size="12px" /> {{ item.time_mins }}m
+                  </span>
+                  <q-badge :color="statusColor(item.status)" size="xs" class="text-capitalize">
+                    {{ item.status }}
+                  </q-badge>
+                  <span v-if="item.cooked_count > 0" class="text-positive">
+                    <q-icon name="restaurant" size="11px" /> {{ item.cooked_count }}×
+                  </span>
                 </div>
               </div>
               <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
@@ -155,6 +166,9 @@ interface FavItem {
   dish_name: string
   variant_title: string
   group_name: string | null
+  time_mins: number | null
+  status: string
+  cooked_count: number
 }
 
 interface CookEntry {
@@ -180,6 +194,10 @@ const filteredItems = computed(() =>
   filterGroup.value ? items.value.filter((i) => i.group_name === filterGroup.value) : items.value,
 )
 
+function statusColor(s: string): string {
+  return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
+}
+
 function surpriseMe(): void {
   const pool = filteredItems.value
   if (!pool.length) return
@@ -192,7 +210,7 @@ onMounted(async () => {
     supabase.from('favorites').select(`
       variant_id,
       variant:variants!variant_id (
-        title,
+        title, time_mins, status,
         dish:dishes!dish_id ( name ),
         grp:groups!group_id ( name )
       )
@@ -212,12 +230,28 @@ onMounted(async () => {
       .limit(8),
   ])
 
-  items.value = ((favRes.data ?? []) as any[]).map((row) => ({
+  const rawFavs = ((favRes.data ?? []) as any[]).map((row) => ({
     variant_id: row.variant_id as string,
     dish_name: (row.variant?.dish as { name: string } | null)?.name ?? '',
     variant_title: (row.variant as { title: string } | null)?.title ?? '',
     group_name: (row.variant?.grp as { name: string } | null)?.name ?? null,
+    time_mins: (row.variant as { time_mins: number | null } | null)?.time_mins ?? null,
+    status: (row.variant as { status: string } | null)?.status ?? 'draft',
+    cooked_count: 0,
   }))
+
+  // Enrich with cooked counts
+  if (rawFavs.length > 0) {
+    const { data: cData } = await supabase
+      .from('cooked_log')
+      .select('variant_id')
+      .in('variant_id', rawFavs.map((f) => f.variant_id))
+    for (const row of (cData ?? []) as { variant_id: string }[]) {
+      const f = rawFavs.find((r) => r.variant_id === row.variant_id)
+      if (f) f.cooked_count++
+    }
+  }
+  items.value = rawFavs
 
   recentlyCooked.value = ((cookRes.data ?? []) as any[]).map((row) => ({
     id: row.id as string,
