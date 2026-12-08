@@ -2,6 +2,19 @@
   <q-page class="q-pa-md">
     <div class="row items-center q-mb-lg">
       <div class="text-h5 text-weight-bold col">Browse by Group</div>
+      <q-chip
+        v-if="newGroups.length > 0"
+        dense
+        clickable
+        :color="onlyNew ? 'accent' : undefined"
+        :outline="!onlyNew"
+        icon="explore"
+        size="sm"
+        class="q-mr-xs"
+        @click="onlyNew = !onlyNew"
+      >
+        Uncooked
+      </q-chip>
       <q-btn-toggle
         v-model="viewMode"
         flat
@@ -176,6 +189,7 @@ interface GroupItem {
 const loading = ref(true)
 const groups = ref<GroupItem[]>([])
 const viewMode = ref<'tier' | 'region'>('tier')
+const onlyNew = ref(false)
 
 const ISLAND_GROUPS: { label: string; prefixes: string[] }[] = [
   { label: 'Luzon', prefixes: ['01', '02', '03', '04', '05', '13', '14', '17'] },
@@ -193,6 +207,8 @@ const newGroups = computed(() =>
   groups.value.filter((g) => g.variant_count > 0 && g.cooked_count === 0),
 )
 
+const visibleGroups = computed(() => (onlyNew.value ? newGroups.value : groups.value))
+
 const totalGroupsWithRecipes = computed(
   () => groups.value.filter((g) => g.variant_count > 0).length,
 )
@@ -205,16 +221,16 @@ const progressPct = computed(() =>
 )
 
 function byTier(tier: number): GroupItem[] {
-  return groups.value.filter((g) => g.tier === tier)
+  return visibleGroups.value.filter((g) => g.tier === tier)
 }
 
 const byIslandGroup = computed(() => {
   const sections: { label: string; items: GroupItem[] }[] = []
   for (const ig of ISLAND_GROUPS) {
-    const items = groups.value.filter((g) => g.island_group === ig.label)
+    const items = visibleGroups.value.filter((g) => g.island_group === ig.label)
     if (items.length > 0) sections.push({ label: ig.label, items })
   }
-  const unknowns = groups.value.filter((g) => g.island_group === 'Unknown')
+  const unknowns = visibleGroups.value.filter((g) => g.island_group === 'Unknown')
   if (unknowns.length > 0) sections.push({ label: 'Other', items: unknowns })
   return sections
 })
