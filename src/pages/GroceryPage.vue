@@ -33,6 +33,27 @@
       />
     </div>
 
+    <!-- Manual add -->
+    <div class="row items-center q-gutter-sm q-mb-md">
+      <q-input
+        v-model="manualItem"
+        outlined
+        dense
+        placeholder="Add item..."
+        class="col"
+        @keydown.enter="addManual"
+      >
+        <template #prepend><q-icon name="add_shopping_cart" /></template>
+      </q-input>
+      <q-btn
+        unelevated
+        color="primary"
+        icon="add"
+        :disable="!manualItem.trim()"
+        @click="addManual"
+      />
+    </div>
+
     <div v-if="grocery.items.length === 0" class="text-center q-mt-xl text-grey-6">
       <q-icon name="shopping_cart" size="64px" />
       <div class="q-mt-sm">Your grocery list is empty.</div>
@@ -91,12 +112,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useGroceryStore } from '@/stores/groceryStore'
 
 const $q = useQuasar()
 const grocery = useGroceryStore()
+const manualItem = ref('')
+
+function addManual(): void {
+  const name = manualItem.value.trim()
+  if (!name) return
+  grocery.addMany([name], '')
+  manualItem.value = ''
+}
 
 const tickedCount = computed(() => grocery.items.filter((i) => grocery.isTicked(i.name)).length)
 
