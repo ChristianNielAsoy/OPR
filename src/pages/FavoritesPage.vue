@@ -81,7 +81,30 @@
         />
       </div>
 
+      <!-- Daily pick (F54) -->
       <div v-else>
+        <q-card
+          v-if="dailyPick"
+          flat
+          bordered
+          clickable
+          class="q-mb-md cursor-pointer bg-primary text-white"
+          @click="$router.push(`/variant/${dailyPick.variant_id}`)"
+        >
+          <q-card-section class="q-py-sm">
+            <div class="row items-center no-wrap">
+              <div class="col">
+                <div class="text-caption opacity-80 q-mb-xs">
+                  <q-icon name="wb_sunny" size="12px" /> Today's pick
+                </div>
+                <div class="text-subtitle2 text-weight-medium">{{ dailyPick.dish_name }}</div>
+                <div class="text-body2 opacity-80">{{ dailyPick.variant_title }}</div>
+              </div>
+              <q-icon name="chevron_right" color="white" class="q-ml-sm" />
+            </div>
+          </q-card-section>
+        </q-card>
+
         <q-card
           v-for="item in filteredItems"
           :key="item.variant_id"
@@ -203,6 +226,15 @@ const items = ref<FavItem[]>([])
 const recentlyCooked = ref<CookEntry[]>([])
 const filterGroup = ref<string | null>(null)
 const sortKey = ref<'name' | 'cooked' | 'status'>('name')
+
+const dailyPick = computed(() => {
+  if (items.value.length === 0) return null
+  const today = new Date()
+  const dayIndex =
+    Math.floor((today.getTime() - new Date(today.getFullYear(), 0, 0).getTime()) / 86400000) %
+    items.value.length
+  return items.value[dayIndex] ?? items.value[0]!
+})
 
 const groupOptions = computed(() => {
   const names = [...new Set(items.value.map((i) => i.group_name).filter(Boolean))] as string[]
