@@ -25,28 +25,48 @@
     </q-banner>
 
     <!-- Filter chips — appear only when results exist -->
-    <div v-if="results.length > 0" class="q-mt-sm q-gutter-xs">
-      <q-chip
-        v-for="g in groupOptions"
-        :key="g"
-        clickable
-        dense
-        :color="filterGroup === g ? 'primary' : undefined"
-        :outline="filterGroup !== g"
-        @click="filterGroup = filterGroup === g ? null : g"
-      >
-        {{ g }}
-      </q-chip>
-      <q-chip
-        v-if="hasTestedResults"
-        clickable
-        dense
-        :color="filterStatus === 'tested' ? 'positive' : undefined"
-        :outline="filterStatus !== 'tested'"
-        @click="filterStatus = filterStatus === 'tested' ? null : 'tested'"
-      >
-        tested only
-      </q-chip>
+    <div v-if="results.length > 0" class="q-mt-sm">
+      <!-- Group filter -->
+      <div class="q-gutter-xs">
+        <q-chip
+          v-for="g in groupOptions"
+          :key="g"
+          clickable
+          dense
+          :color="filterGroup === g ? 'primary' : undefined"
+          :outline="filterGroup !== g"
+          @click="filterGroup = filterGroup === g ? null : g"
+        >
+          {{ g }}
+        </q-chip>
+      </div>
+      <!-- Category filter (F45) -->
+      <div v-if="categoryOptions.length > 1" class="q-mt-xs q-gutter-xs">
+        <q-chip
+          v-for="cat in categoryOptions"
+          :key="cat"
+          clickable
+          dense
+          :color="filterCategory === cat ? 'secondary' : undefined"
+          :outline="filterCategory !== cat"
+          @click="filterCategory = filterCategory === cat ? null : cat"
+        >
+          {{ cat }}
+        </q-chip>
+      </div>
+      <!-- Status filter -->
+      <div class="q-mt-xs q-gutter-xs">
+        <q-chip
+          v-if="hasTestedResults"
+          clickable
+          dense
+          :color="filterStatus === 'tested' ? 'positive' : undefined"
+          :outline="filterStatus !== 'tested'"
+          @click="filterStatus = filterStatus === 'tested' ? null : 'tested'"
+        >
+          tested only
+        </q-chip>
+      </div>
     </div>
 
     <!-- Results (F06.4 — labeled as dish / variant / ingredient) -->
@@ -134,16 +154,28 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVariantSearch } from '@/composables/useVariantSearch'
+import { supabase } from '@/boot/supabase'
 
 const router = useRouter()
 const { results, loading, notFound, search, clear } = useVariantSearch()
 const searchQuery = ref('')
 const filterGroup = ref<string | null>(null)
 const filterStatus = ref<string | null>(null)
+const filterCategory = ref<string | null>(null)
+
+// category per variant_id — populated after each search
+const categoryByVariant = ref<Record<string, string | null>>({})
 
 const groupOptions = computed(() => {
   const names = [...new Set(results.value.map((r) => r.group_name).filter(Boolean))] as string[]
   return names.sort()
+})
+
+const categoryOptions = computed(() => {
+  const cats = [
+    ...new Set(Object.values(categoryByVariant.value).filter(Boolean) as string[]),
+  ].sort()
+  return cats
 })
 
 const hasTestedResults = computed(() => results.value.some((r) => r.status === 'tested'))
@@ -152,9 +184,25 @@ const filteredResults = computed(() => {
   return results.value.filter((r) => {
     if (filterGroup.value && r.group_name !== filterGroup.value) return false
     if (filterStatus.value && r.status !== filterStatus.value) return false
+    if (filterCategory.value && categoryByVariant.value[r.variant_id] !== filterCategory.value)
+      return false
     return true
   })
 })
+
+async function fetchCategories(): Promise<void> {
+  const ids = results.value.map((r) => r.variant_id)
+  if (!ids.length) return
+  const { data } = await supabase
+    .from('variants')
+    .select('id, dish:dishes!dish_id(category)')
+    .in('id', ids)
+  const map: Record<string, string | null> = {}
+  for (const row of (data ?? []) as any[]) {
+    map[row.id as string] = (row.dish as { category: string | null } | null)?.category ?? null
+  }
+  categoryByVariant.value = map
+}
 
 const RECENT_KEY = 'chef_recent_searches'
 const MAX_RECENT = 8
@@ -183,12 +231,16 @@ async function onSearch(value: string | number | null): Promise<void> {
     clear()
     filterGroup.value = null
     filterStatus.value = null
+    filterCategory.value = null
+    categoryByVariant.value = {}
     return
   }
   await search(q)
   saveRecent(q)
   filterGroup.value = null
   filterStatus.value = null
+  filterCategory.value = null
+  void fetchCategories()
 }
 
 function applyRecent(term: string): void {
