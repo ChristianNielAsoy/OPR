@@ -1,6 +1,20 @@
 <template>
   <q-page class="q-pa-md">
-    <div class="text-h5 text-weight-bold q-mb-lg">Browse by Group</div>
+    <div class="row items-center q-mb-lg">
+      <div class="text-h5 text-weight-bold col">Browse by Group</div>
+      <q-btn-toggle
+        v-model="viewMode"
+        flat
+        no-caps
+        dense
+        size="sm"
+        :options="[
+          { label: 'Tier', value: 'tier', icon: 'layers' },
+          { label: 'Region', value: 'region', icon: 'map' },
+        ]"
+        toggle-color="primary"
+      />
+    </div>
 
     <div v-if="loading" class="flex flex-center q-mt-xl">
       <q-spinner-dots color="primary" size="48px" />
@@ -28,14 +42,59 @@
         </div>
       </div>
 
-      <!-- All groups by tier -->
-      <div v-for="tier in [1, 2, 3]" :key="tier">
-        <div v-if="byTier(tier).length > 0">
-          <div class="text-caption text-grey-6 text-uppercase q-mb-xs q-mt-md">
-            Tier {{ tier === 1 ? 'A' : tier === 2 ? 'B' : 'C' }} groups
+      <!-- Tier view -->
+      <template v-if="viewMode === 'tier'">
+        <div v-for="tier in [1, 2, 3]" :key="tier">
+          <div v-if="byTier(tier).length > 0">
+            <div class="text-caption text-grey-6 text-uppercase q-mb-xs q-mt-md">
+              Tier {{ tier === 1 ? 'A' : tier === 2 ? 'B' : 'C' }} groups
+            </div>
+            <q-card
+              v-for="g in byTier(tier)"
+              :key="g.id"
+              flat
+              bordered
+              clickable
+              class="q-mb-sm cursor-pointer"
+              @click="$router.push(`/groups/${g.id}`)"
+            >
+              <q-card-section class="q-py-sm">
+                <div class="row items-center justify-between no-wrap">
+                  <div class="col">
+                    <div class="text-subtitle2">{{ g.name }}</div>
+                    <div class="text-caption text-grey-6">
+                      {{ g.variant_count }} recipe{{ g.variant_count !== 1 ? 's' : '' }}
+                      <span v-if="g.cooked_count > 0" class="q-ml-sm text-positive">
+                        <q-icon name="restaurant" size="12px" /> cooked {{ g.cooked_count }}x
+                      </span>
+                    </div>
+                    <q-linear-progress
+                      v-if="g.cooked_count > 0"
+                      :value="g.cooked_count / g.variant_count"
+                      color="positive"
+                      size="3px"
+                      class="q-mt-xs"
+                    />
+                  </div>
+                  <q-icon name="chevron_right" color="grey-5" />
+                </div>
+              </q-card-section>
+            </q-card>
+          </div>
+        </div>
+      </template>
+
+      <!-- Region view (F38) -->
+      <template v-else>
+        <div v-for="section in byIslandGroup" :key="section.label" class="q-mb-md">
+          <div
+            class="text-caption text-grey-6 text-uppercase q-mb-xs q-mt-md row items-center q-gutter-xs"
+          >
+            <q-icon name="terrain" size="12px" />
+            <span>{{ section.label }}</span>
           </div>
           <q-card
-            v-for="g in byTier(tier)"
+            v-for="g in section.items"
             :key="g.id"
             flat
             bordered
@@ -53,7 +112,6 @@
                       <q-icon name="restaurant" size="12px" /> cooked {{ g.cooked_count }}x
                     </span>
                   </div>
-                  <!-- Cook-the-region progress (F49) -->
                   <q-linear-progress
                     v-if="g.cooked_count > 0"
                     :value="g.cooked_count / g.variant_count"
@@ -67,7 +125,7 @@
             </q-card-section>
           </q-card>
         </div>
-      </div>
+      </template>
     </template>
   </q-page>
 </template>
@@ -82,10 +140,24 @@ interface GroupItem {
   tier: number
   variant_count: number
   cooked_count: number
+  island_group: string
 }
 
 const loading = ref(true)
 const groups = ref<GroupItem[]>([])
+const viewMode = ref<'tier' | 'region'>('tier')
+
+const ISLAND_GROUPS: { label: string; prefixes: string[] }[] = [
+  { label: 'Luzon', prefixes: ['01', '02', '03', '04', '05', '13', '14', '17'] },
+  { label: 'Visayas', prefixes: ['06', '07', '08'] },
+  { label: 'Mindanao', prefixes: ['09', '10', '11', '12', '16', '19'] },
+]
+
+function islandGroupFromCode(code: string | null): string {
+  if (!code) return 'Unknown'
+  const prefix = code.slice(0, 2)
+  return ISLAND_GROUPS.find((ig) => ig.prefixes.includes(prefix))?.label ?? 'Unknown'
+}
 
 const newGroups = computed(() =>
   groups.value.filter((g) => g.variant_count > 0 && g.cooked_count === 0),
@@ -95,8 +167,18 @@ function byTier(tier: number): GroupItem[] {
   return groups.value.filter((g) => g.tier === tier)
 }
 
+const byIslandGroup = computed(() => {
+  const sections: { label: string; items: GroupItem[] }[] = []
+  for (const ig of ISLAND_GROUPS) {
+    const items = groups.value.filter((g) => g.island_group === ig.label)
+    if (items.length > 0) sections.push({ label: ig.label, items })
+  }
+  const unknowns = groups.value.filter((g) => g.island_group === 'Unknown')
+  if (unknowns.length > 0) sections.push({ label: 'Other', items: unknowns })
+  return sections
+})
+
 onMounted(async () => {
-  // Fetch groups with variant counts
   const { data: gData } = await supabase
     .from('groups')
     .select('id, name, tier')
@@ -108,13 +190,22 @@ onMounted(async () => {
     return
   }
 
-  // Fetch variant counts per group
   const { data: vData } = await supabase.from('variants').select('group_id')
 
-  // Fetch cooked counts per group (via variant)
   const { data: cData } = await supabase
     .from('cooked_log')
     .select('variant:variants!variant_id(group_id)')
+
+  // Primary area codes per group for island group classification
+  const { data: aData } = await supabase
+    .from('group_areas')
+    .select('group_id, area_code')
+    .eq('is_primary', true)
+
+  const primaryAreaByGroup: Record<string, string> = {}
+  for (const a of (aData ?? []) as { group_id: string; area_code: string }[]) {
+    primaryAreaByGroup[a.group_id] = a.area_code
+  }
 
   const variantsByGroup: Record<string, number> = {}
   for (const v of (vData ?? []) as { group_id: string | null }[]) {
@@ -133,6 +224,7 @@ onMounted(async () => {
     tier: g.tier,
     variant_count: variantsByGroup[g.id] ?? 0,
     cooked_count: cookedByGroup[g.id] ?? 0,
+    island_group: islandGroupFromCode(primaryAreaByGroup[g.id] ?? null),
   }))
 
   loading.value = false
