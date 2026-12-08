@@ -13,7 +13,7 @@
       :loading="loading"
       clearable
       @update:model-value="onSearch"
-      @clear="clear"
+      @clear="clearAll"
     >
       <template #prepend><q-icon name="search" /></template>
     </q-input>
@@ -249,6 +249,14 @@ async function onSearch(value: string | number | null): Promise<void> {
   filterStatus.value = null
   filterCategory.value = null
   void fetchCategories()
+}
+
+function clearAll(): void {
+  clear()
+  filterGroup.value = null
+  filterStatus.value = null
+  filterCategory.value = null
+  categoryByVariant.value = {}
 }
 
 function applyRecent(term: string): void {

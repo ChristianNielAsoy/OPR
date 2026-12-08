@@ -13,7 +13,20 @@
           {{ primaryArea.name }}
           <span class="text-grey-5">({{ primaryArea.level }})</span>
         </span>
+        <span v-if="cookedCount > 0" class="text-positive q-ml-xs">
+          <q-icon name="restaurant" size="12px" /> {{ cookedCount }} cooked
+        </span>
       </div>
+      <!-- Cook progress for this group -->
+      <q-linear-progress
+        v-if="variants.length > 0 && cookedCount > 0"
+        :value="cookedCount / variants.length"
+        color="positive"
+        track-color="grey-3"
+        size="4px"
+        rounded
+        class="q-mb-md"
+      />
 
       <!-- Signature ingredients (F26) -->
       <div v-if="signatureIngredients.length > 0" class="q-mb-md">
@@ -117,6 +130,8 @@ const primaryArea = ref<{ name: string; level: string } | null>(null)
 const sortKey = ref<'name' | 'time' | 'status'>('name')
 
 const statusOrder: Record<string, number> = { tested: 0, sourced: 1, draft: 2 }
+
+const cookedCount = computed(() => variants.value.filter((v) => v.cooked_count > 0).length)
 
 const sortedVariants = computed(() => {
   const list = [...variants.value]
