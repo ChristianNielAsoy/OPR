@@ -58,6 +58,20 @@
         :rules="[required]"
         class="q-mb-sm"
       />
+      <div class="row q-gutter-sm q-mb-sm">
+        <q-select
+          v-model="form.dishCategory"
+          :options="categoryOptions"
+          outlined
+          clearable
+          label="Category"
+          hint="e.g. main dish, soup, rice dish"
+          class="col"
+          use-input
+          new-value-mode="add-unique"
+          @new-value="(val, done) => done(val)"
+        />
+      </div>
       <q-input
         v-model="form.dishDescription"
         outlined
@@ -382,6 +396,7 @@ const form = reactive({
   dishId: '' as string,
   dishName: '',
   dishDescription: '',
+  dishCategory: null as string | null,
   title: '',
   groupId: null as string | null,
   authenticity: 'traditional' as 'traditional' | 'adapted' | 'mine',
@@ -436,6 +451,20 @@ function runImport(): void {
 // ── Options ──────────────────────────────────────────────────────────────────
 
 const groupOptions = ref<GroupOption[]>([])
+const categoryOptions = ref<string[]>([
+  'main dish',
+  'soup',
+  'rice dish',
+  'noodle dish',
+  'appetizer',
+  'side dish',
+  'salad',
+  'dessert',
+  'snack',
+  'breakfast',
+  'condiment',
+  'drink',
+])
 const roleOptions = ['main', 'aromatic', 'seasoning', 'garnish']
 const authenticityOptions = ['traditional', 'adapted', 'mine']
 const statusOptions = ['draft', 'sourced', 'tested']
@@ -521,7 +550,7 @@ async function loadVariant(id: string): Promise<void> {
     .select(
       `
       id, title, base_servings, time_mins, technique, authenticity, status, source_url, flavor_tags,
-      dish:dishes!dish_id ( id, name, description ),
+      dish:dishes!dish_id ( id, name, description, category ),
       group_id,
       variant_ingredients (
         id, qty, unit, prep_note, section, role, optional, scalable,
@@ -536,11 +565,17 @@ async function loadVariant(id: string): Promise<void> {
   if (error || !data) return
 
   const raw = data as Record<string, unknown>
-  const dish = raw['dish'] as { id: string; name: string; description: string | null } | null
+  const dish = raw['dish'] as {
+    id: string
+    name: string
+    description: string | null
+    category: string | null
+  } | null
 
   form.dishId = dish?.id ?? ''
   form.dishName = dish?.name ?? ''
   form.dishDescription = dish?.description ?? ''
+  form.dishCategory = dish?.category ?? null
   form.title = data.title
   form.groupId = (data.group_id as string | null) ?? null
   form.authenticity = (data.authenticity as 'traditional' | 'adapted' | 'mine') ?? 'traditional'
@@ -607,17 +642,24 @@ async function save(): Promise<void> {
       } else {
         const { data: newDish, error: dishErr } = await supabase
           .from('dishes')
-          .insert({ name: form.dishName.trim(), description: form.dishDescription.trim() || null })
+          .insert({
+            name: form.dishName.trim(),
+            description: form.dishDescription.trim() || null,
+            category: form.dishCategory ?? null,
+          })
           .select('id')
           .single()
         if (dishErr || !newDish) throw dishErr ?? new Error('Failed to create dish')
         dishId = newDish.id
       }
-    } else if (form.dishDescription) {
-      // Update description if editing
+    } else {
+      // Update description and category if editing
       await supabase
         .from('dishes')
-        .update({ description: form.dishDescription.trim() || null })
+        .update({
+          description: form.dishDescription.trim() || null,
+          category: form.dishCategory ?? null,
+        })
         .eq('id', dishId)
     }
 
