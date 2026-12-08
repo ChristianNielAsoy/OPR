@@ -197,83 +197,91 @@
           <q-tooltip>Unit conversions</q-tooltip>
         </q-btn>
       </div>
-      <q-list separator>
-        <q-item v-for="ing in scaledIngredients" :key="ing.id" class="q-px-none">
-          <!-- Prep checkbox (F28) -->
-          <q-item-section side top>
-            <q-checkbox
-              :model-value="preppedIds.includes(ing.id)"
-              color="positive"
-              dense
-              @update:model-value="togglePrepped(ing.id)"
-            />
-          </q-item-section>
+      <div v-for="sec in ingredientSections" :key="sec.label ?? '_main'">
+        <div
+          v-if="sec.label"
+          class="text-caption text-grey-6 text-uppercase q-mt-sm q-mb-xs q-pl-xs"
+        >
+          {{ sec.label }}
+        </div>
+        <q-list separator>
+          <q-item v-for="ing in sec.items" :key="ing.id" class="q-px-none">
+            <!-- Prep checkbox (F28) -->
+            <q-item-section side top>
+              <q-checkbox
+                :model-value="preppedIds.includes(ing.id)"
+                color="positive"
+                dense
+                @update:model-value="togglePrepped(ing.id)"
+              />
+            </q-item-section>
 
-          <q-item-section :class="preppedIds.includes(ing.id) ? 'text-grey-4' : ''">
-            <q-item-label
-              :style="preppedIds.includes(ing.id) ? 'text-decoration: line-through' : ''"
-            >
-              <span class="text-weight-medium">{{ ing.display }}</span>
-              <span :class="appliedSwaps[ing.id] ? 'text-accent text-weight-medium' : ''">
-                {{ appliedSwaps[ing.id]?.name ?? ing.name }}
-              </span>
-              <span v-if="ing.prep_note" class="text-grey-6">, {{ ing.prep_note }}</span>
-              <q-badge
-                v-if="appliedSwaps[ing.id]"
-                color="accent"
-                text-color="white"
-                class="q-ml-xs"
-                size="xs"
-                >swap</q-badge
+            <q-item-section :class="preppedIds.includes(ing.id) ? 'text-grey-4' : ''">
+              <q-item-label
+                :style="preppedIds.includes(ing.id) ? 'text-decoration: line-through' : ''"
               >
-              <!-- Saved swap indicator (F30) -->
-              <q-badge
-                v-if="appliedSwaps[ing.id] && savedSwaps[ing.id] === appliedSwaps[ing.id]?.id"
-                color="primary"
-                text-color="white"
-                class="q-ml-xs"
-                size="xs"
-                ><q-icon name="bookmark" size="10px"
-              /></q-badge>
-              <q-badge v-if="ing.optional" color="grey-4" text-color="grey-8" class="q-ml-xs"
-                >optional</q-badge
-              >
-            </q-item-label>
-            <q-item-label v-if="appliedSwaps[ing.id]" caption>
-              <span class="text-grey-6">original: {{ ing.name }}</span>
+                <span class="text-weight-medium">{{ ing.display }}</span>
+                <span :class="appliedSwaps[ing.id] ? 'text-accent text-weight-medium' : ''">
+                  {{ appliedSwaps[ing.id]?.name ?? ing.name }}
+                </span>
+                <span v-if="ing.prep_note" class="text-grey-6">, {{ ing.prep_note }}</span>
+                <q-badge
+                  v-if="appliedSwaps[ing.id]"
+                  color="accent"
+                  text-color="white"
+                  class="q-ml-xs"
+                  size="xs"
+                  >swap</q-badge
+                >
+                <!-- Saved swap indicator (F30) -->
+                <q-badge
+                  v-if="appliedSwaps[ing.id] && savedSwaps[ing.id] === appliedSwaps[ing.id]?.id"
+                  color="primary"
+                  text-color="white"
+                  class="q-ml-xs"
+                  size="xs"
+                  ><q-icon name="bookmark" size="10px"
+                /></q-badge>
+                <q-badge v-if="ing.optional" color="grey-4" text-color="grey-8" class="q-ml-xs"
+                  >optional</q-badge
+                >
+              </q-item-label>
+              <q-item-label v-if="appliedSwaps[ing.id]" caption>
+                <span class="text-grey-6">original: {{ ing.name }}</span>
+                <q-btn
+                  flat
+                  dense
+                  size="xs"
+                  color="primary"
+                  label="undo"
+                  class="q-ml-xs"
+                  @click="undoSwap(ing.id)"
+                />
+              </q-item-label>
+              <q-item-label v-if="ing.warn_linear" caption class="text-orange-8">
+                may not scale linearly
+              </q-item-label>
+              <!-- Where to find it (F27) -->
+              <q-item-label v-if="ing.where_to_find" caption class="text-grey-5">
+                <q-icon name="store" size="12px" /> {{ ing.where_to_find }}
+              </q-item-label>
+            </q-item-section>
+
+            <!-- Swap icon (F09) -->
+            <q-item-section v-if="hasSwaps(ing.id)" side>
               <q-btn
                 flat
+                round
                 dense
-                size="xs"
-                color="primary"
-                label="undo"
-                class="q-ml-xs"
-                @click="undoSwap(ing.id)"
+                icon="swap_horiz"
+                :color="appliedSwaps[ing.id] ? 'accent' : 'grey-6'"
+                size="sm"
+                @click="openSwapDialog(ing.id, ing.name)"
               />
-            </q-item-label>
-            <q-item-label v-if="ing.warn_linear" caption class="text-orange-8">
-              may not scale linearly
-            </q-item-label>
-            <!-- Where to find it (F27) -->
-            <q-item-label v-if="ing.where_to_find" caption class="text-grey-5">
-              <q-icon name="store" size="12px" /> {{ ing.where_to_find }}
-            </q-item-label>
-          </q-item-section>
-
-          <!-- Swap icon (F09) -->
-          <q-item-section v-if="hasSwaps(ing.id)" side>
-            <q-btn
-              flat
-              round
-              dense
-              icon="swap_horiz"
-              :color="appliedSwaps[ing.id] ? 'accent' : 'grey-6'"
-              size="sm"
-              @click="openSwapDialog(ing.id, ing.name)"
-            />
-          </q-item-section>
-        </q-item>
-      </q-list>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </div>
 
       <!-- Add missing to grocery list (F29) -->
       <q-btn
@@ -710,6 +718,7 @@ type FullScaledIngredient = ScaledIngredient & {
   prep_note: string | null
   optional: boolean
   where_to_find: string | null
+  section: string | null
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -718,6 +727,7 @@ interface VariantIngredient extends ScalableIngredient {
   prep_note: string | null
   optional: boolean
   where_to_find: string | null
+  section: string | null
 }
 
 interface VariantDetail {
@@ -913,9 +923,25 @@ const scaledIngredients = computed((): FullScaledIngredient[] => {
       prep_note: ing.prep_note,
       optional: ing.optional,
       where_to_find: ing.where_to_find,
+      section: ing.section,
     }
   })
 })
+
+const ingredientSections = computed(
+  (): { label: string | null; items: FullScaledIngredient[] }[] => {
+    const list = scaledIngredients.value
+    const hasSection = list.some((i) => i.section)
+    if (!hasSection) return [{ label: null, items: list }]
+    const map = new Map<string | null, FullScaledIngredient[]>()
+    for (const ing of list) {
+      const key = ing.section ?? null
+      if (!map.has(key)) map.set(key, [])
+      map.get(key)!.push(ing)
+    }
+    return [...map.entries()].map(([label, items]) => ({ label, items }))
+  },
+)
 
 // ── Match result (F05) ───────────────────────────────────────────────────────
 
@@ -1161,7 +1187,7 @@ async function loadVariant(id: string): Promise<void> {
       dish:dishes!dish_id ( id, name, description ),
       grp:groups!group_id ( name ),
       variant_ingredients (
-        id, qty, unit, prep_note, role, optional, scalable,
+        id, qty, unit, prep_note, section, role, optional, scalable,
         ingredient:ingredient_master!ingredient_id ( id, name, where_to_find )
       ),
       steps ( step_order, body )
@@ -1186,6 +1212,7 @@ async function loadVariant(id: string): Promise<void> {
     qty: number | null
     unit: string | null
     prep_note: string | null
+    section: string | null
     role: string
     optional: boolean
     scalable: boolean
@@ -1207,6 +1234,7 @@ async function loadVariant(id: string): Promise<void> {
       scalable: vi.scalable,
       prep_note: vi.prep_note,
       optional: vi.optional,
+      section: vi.section,
     }))
 
   variant.value = {
