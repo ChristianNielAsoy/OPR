@@ -14,6 +14,15 @@
         <q-tooltip>Copy as text</q-tooltip>
       </q-btn>
       <q-btn
+        v-if="tickedCount > 0"
+        flat
+        no-caps
+        icon="done_all"
+        color="grey-6"
+        label="Clear ticked"
+        @click="grocery.clearTicked()"
+      />
+      <q-btn
         v-if="grocery.items.length > 0"
         flat
         no-caps

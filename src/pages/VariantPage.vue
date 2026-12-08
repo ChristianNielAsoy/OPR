@@ -336,6 +336,16 @@
           class="col"
           @click="collectionPickerOpen = true"
         />
+        <!-- Planner (F51) -->
+        <q-btn
+          flat
+          no-caps
+          icon="event_note"
+          color="grey-7"
+          label="Plan"
+          class="col"
+          @click="plannerDialogOpen = true"
+        />
         <q-btn-dropdown flat no-caps icon="download" color="grey-7" label="Export">
           <q-list>
             <q-item clickable v-close-popup @click="exportJson">
@@ -433,6 +443,36 @@
             :disable="!newCollectionName.trim()"
             @click="createAndAdd"
           />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Planner day picker dialog (F51) -->
+    <q-dialog v-model="plannerDialogOpen" position="bottom">
+      <q-card style="width: 100%; max-width: 480px">
+        <q-card-section class="q-pb-sm">
+          <div class="text-h6">Add to meal planner</div>
+        </q-card-section>
+        <q-list>
+          <q-item
+            v-for="(label, idx) in plannerStore.dayLabels"
+            :key="label"
+            clickable
+            @click="addToPlanner(idx)"
+          >
+            <q-item-section avatar>
+              <q-icon name="event" color="primary" />
+            </q-item-section>
+            <q-item-section>{{ label }}</q-item-section>
+            <q-item-section side>
+              <q-badge v-if="plannerStore.getMeals(idx).length > 0" color="grey-5">
+                {{ plannerStore.getMeals(idx).length }}
+              </q-badge>
+            </q-item-section>
+          </q-item>
+        </q-list>
+        <q-card-actions align="right">
+          <q-btn flat no-caps label="Cancel" v-close-popup />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -661,6 +701,7 @@ import { useCookedLog } from '@/composables/useCookedLog'
 import { useVariantNotes } from '@/composables/useVariantNotes'
 import { useSavedSwaps } from '@/composables/useSavedSwaps'
 import { useCollectionsStore } from '@/stores/collectionsStore'
+import { usePlannerStore } from '@/stores/plannerStore'
 import { scaleIngredient } from '@/composables/useServingsScaler'
 import type { ScalableIngredient, ScaledIngredient } from '@/composables/useServingsScaler'
 import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
@@ -778,6 +819,25 @@ const logDialog = reactive({
 
 // Notes dialog (F32)
 const noteDialog = reactive({ open: false, text: '' })
+
+// Planner (F51)
+const plannerStore = usePlannerStore()
+const plannerDialogOpen = ref(false)
+
+function addToPlanner(dayIndex: number): void {
+  if (!variant.value) return
+  plannerStore.addMeal(dayIndex, {
+    variant_id: variantId.value,
+    dish_name: variant.value.dish_name,
+    variant_title: variant.value.title,
+  })
+  plannerDialogOpen.value = false
+  $q.notify({
+    type: 'positive',
+    message: `Added to ${plannerStore.dayLabels[dayIndex]}`,
+    icon: 'event_note',
+  })
+}
 
 // Collections (F44)
 const collectionPickerOpen = ref(false)

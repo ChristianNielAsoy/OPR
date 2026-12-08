@@ -33,6 +33,11 @@ export const useGroceryStore = defineStore('grocery', () => {
     ticked.value = []
   }
 
+  function clearTicked(): void {
+    items.value = items.value.filter((i) => !ticked.value.includes(i.name))
+    ticked.value = []
+  }
+
   function toggle(name: string): void {
     const idx = ticked.value.indexOf(name)
     if (idx === -1) ticked.value.push(name)
@@ -45,5 +50,5 @@ export const useGroceryStore = defineStore('grocery', () => {
 
   watch(items, (val) => localStorage.setItem(KEY, JSON.stringify(val)), { deep: true })
 
-  return { items, ticked, add, addMany, remove, clear, toggle, isTicked }
+  return { items, ticked, add, addMany, remove, clear, clearTicked, toggle, isTicked }
 })
