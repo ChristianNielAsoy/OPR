@@ -57,10 +57,29 @@
       </q-item>
     </q-list>
 
-    <!-- Empty / initial state -->
-    <div v-else-if="!loading && !notFound" class="text-center q-mt-xl text-grey-6">
-      <q-icon name="menu_book" size="64px" />
-      <div class="q-mt-sm">Search by dish name, variant, or ingredient</div>
+    <!-- Empty / initial state with recent searches -->
+    <div v-else-if="!loading && !notFound">
+      <div v-if="recentSearches.length > 0" class="q-mt-md">
+        <div class="text-caption text-grey-6 q-mb-xs">Recent searches</div>
+        <div class="q-gutter-xs">
+          <q-chip
+            v-for="term in recentSearches"
+            :key="term"
+            clickable
+            dense
+            outline
+            color="primary"
+            icon="history"
+            @click="applyRecent(term)"
+          >
+            {{ term }}
+          </q-chip>
+        </div>
+      </div>
+      <div v-else class="text-center q-mt-xl text-grey-6">
+        <q-icon name="menu_book" size="64px" />
+        <div class="q-mt-sm">Search by dish name, variant, or ingredient</div>
+      </div>
     </div>
   </q-page>
 </template>
@@ -74,6 +93,27 @@ const router = useRouter()
 const { results, loading, notFound, search, clear } = useVariantSearch()
 const searchQuery = ref('')
 
+const RECENT_KEY = 'chef_recent_searches'
+const MAX_RECENT = 8
+
+function loadRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY)
+    return raw ? (JSON.parse(raw) as string[]) : []
+  } catch {
+    return []
+  }
+}
+
+function saveRecent(term: string): void {
+  const list = loadRecent().filter((t) => t !== term)
+  list.unshift(term)
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)))
+  recentSearches.value = list.slice(0, MAX_RECENT)
+}
+
+const recentSearches = ref<string[]>(loadRecent())
+
 async function onSearch(value: string | number | null): Promise<void> {
   const q = String(value ?? '').trim()
   if (q.length < 2) {
@@ -81,6 +121,12 @@ async function onSearch(value: string | number | null): Promise<void> {
     return
   }
   await search(q)
+  saveRecent(q)
+}
+
+function applyRecent(term: string): void {
+  searchQuery.value = term
+  void onSearch(term)
 }
 
 function openVariant(variantId: string): void {

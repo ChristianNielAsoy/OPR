@@ -26,6 +26,12 @@
               <span v-if="card.group_name" class="text-caption text-grey-6">
                 <q-icon name="place" size="12px" /> {{ card.group_name }}
               </span>
+              <span v-if="card.time_mins" class="text-caption text-grey-6">
+                <q-icon name="schedule" size="12px" /> {{ card.time_mins }} min
+              </span>
+              <q-badge v-if="card.category" color="grey-3" text-color="grey-7" size="xs">
+                {{ card.category }}
+              </q-badge>
               <q-badge :color="statusColor(card.status)" size="xs" class="text-capitalize">
                 {{ card.status }}
               </q-badge>
