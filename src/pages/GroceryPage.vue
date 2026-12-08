@@ -1,7 +1,12 @@
 <template>
   <q-page class="q-pa-md">
     <div class="row items-center q-mb-lg">
-      <div class="text-h5 text-weight-bold col">Grocery List</div>
+      <div class="text-h5 text-weight-bold col">
+        Grocery List
+        <span v-if="grocery.items.length > 0" class="text-caption text-grey-6 q-ml-xs">
+          ({{ grocery.items.length - tickedCount }} remaining)
+        </span>
+      </div>
       <q-btn
         v-if="grocery.items.length > 0"
         flat

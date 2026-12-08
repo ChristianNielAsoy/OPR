@@ -88,6 +88,14 @@
             <span v-if="item.group_name">
               <q-icon name="place" size="12px" /> {{ item.group_name }}
             </span>
+            <q-badge
+              v-if="categoryByVariant[item.variant_id]"
+              color="grey-3"
+              text-color="grey-7"
+              size="xs"
+            >
+              {{ categoryByVariant[item.variant_id] }}
+            </q-badge>
             <q-badge :color="statusColor(item.status)" class="text-capitalize q-ml-xs">
               {{ item.status }}
             </q-badge>

@@ -108,7 +108,13 @@
             class="text-caption text-grey-6 text-uppercase q-mb-xs q-mt-md row items-center q-gutter-xs"
           >
             <q-icon name="terrain" size="12px" />
-            <span>{{ section.label }}</span>
+            <span class="col">{{ section.label }}</span>
+            <span class="text-grey-5 text-lowercase">
+              {{ section.items.filter((g) => g.cooked_count > 0).length }}/{{
+                section.items.filter((g) => g.variant_count > 0).length
+              }}
+              explored
+            </span>
           </div>
           <q-card
             v-for="g in section.items"
