@@ -96,12 +96,24 @@
           @click="confirmClearAll"
         />
       </div>
+      <!-- Quick filter when pantry has many items -->
+      <q-input
+        v-if="pantry.items.length > 8"
+        v-model="pantryFilter"
+        outlined
+        dense
+        clearable
+        placeholder="Filter pantry…"
+        class="q-mb-sm"
+      >
+        <template #prepend><q-icon name="filter_list" size="16px" /></template>
+      </q-input>
       <div v-if="!pantry.pantryLoaded" class="q-gutter-xs">
         <q-skeleton v-for="n in 4" :key="n" type="QChip" />
       </div>
       <div v-else class="q-gutter-sm">
         <q-chip
-          v-for="item in sortedPantryItems"
+          v-for="item in filteredPantryItems"
           :key="item.ingredient_id"
           removable
           :color="pantry.expiryColor(item)"
@@ -270,6 +282,7 @@ const pantry = usePantryStore()
 const { results, loading: searchLoading, notFound, search, clear } = useIngredientSearch()
 
 const searchQuery = ref('')
+const pantryFilter = ref('')
 
 // ── Staples ───────────────────────────────────────────────────────────────────
 
@@ -293,6 +306,12 @@ const visibleResults = computed(() => results.value.filter((r) => !pantry.isSele
 const sortedPantryItems = computed(() =>
   [...pantry.items].sort((a, b) => a.name.localeCompare(b.name)),
 )
+
+const filteredPantryItems = computed(() => {
+  const q = pantryFilter.value.trim().toLowerCase()
+  if (!q) return sortedPantryItems.value
+  return sortedPantryItems.value.filter((i) => i.name.toLowerCase().includes(q))
+})
 
 // Popular ingredients (quick-pick for empty pantry state)
 const popularIngredients = ref<IngredientSearchResult[]>([])
