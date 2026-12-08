@@ -326,6 +326,16 @@
           class="col"
           @click="openNoteDialog"
         />
+        <!-- Collections (F44) -->
+        <q-btn
+          flat
+          no-caps
+          icon="folder_special"
+          :color="inAnyCollection ? 'accent' : 'grey-7'"
+          label="Collect"
+          class="col"
+          @click="collectionPickerOpen = true"
+        />
         <q-btn-dropdown flat no-caps icon="download" color="grey-7" label="Export">
           <q-list>
             <q-item clickable v-close-popup @click="exportJson">
@@ -372,6 +382,60 @@
         </q-card>
       </div>
     </template>
+
+    <!-- Collection picker dialog (F44) -->
+    <q-dialog v-model="collectionPickerOpen" position="bottom">
+      <q-card style="min-width: 300px; max-width: 480px; width: 100%">
+        <q-card-section class="q-pb-xs">
+          <div class="text-subtitle1 text-weight-medium">Save to collection</div>
+        </q-card-section>
+        <q-list>
+          <q-item v-if="collectionsStore.collections.length === 0" class="text-grey-6">
+            <q-item-section>No collections yet. Create one below.</q-item-section>
+          </q-item>
+          <q-item
+            v-for="col in collectionsStore.collections"
+            :key="col.id"
+            clickable
+            @click="toggleCollection(col.id)"
+          >
+            <q-item-section avatar>
+              <q-icon
+                :name="collectionsStore.hasVariant(col.id, variantId) ? 'folder_special' : 'folder'"
+                :color="collectionsStore.hasVariant(col.id, variantId) ? 'accent' : 'grey-5'"
+              />
+            </q-item-section>
+            <q-item-section>{{ col.name }}</q-item-section>
+            <q-item-section side>
+              <q-icon
+                v-if="collectionsStore.hasVariant(col.id, variantId)"
+                name="check"
+                color="positive"
+              />
+            </q-item-section>
+          </q-item>
+        </q-list>
+        <q-card-actions class="q-pa-sm">
+          <q-input
+            v-model="newCollectionName"
+            outlined
+            dense
+            placeholder="Create new collection..."
+            class="col"
+            @keydown.enter="createAndAdd"
+          />
+          <q-btn
+            flat
+            dense
+            no-caps
+            icon="add"
+            color="primary"
+            :disable="!newCollectionName.trim()"
+            @click="createAndAdd"
+          />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
 
     <!-- Cook mode overlay (F39) -->
     <div
@@ -596,6 +660,7 @@ import { useFavorites } from '@/composables/useFavorites'
 import { useCookedLog } from '@/composables/useCookedLog'
 import { useVariantNotes } from '@/composables/useVariantNotes'
 import { useSavedSwaps } from '@/composables/useSavedSwaps'
+import { useCollectionsStore } from '@/stores/collectionsStore'
 import { scaleIngredient } from '@/composables/useServingsScaler'
 import type { ScalableIngredient, ScaledIngredient } from '@/composables/useServingsScaler'
 import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
@@ -668,6 +733,7 @@ const matchStore = useMatchStore()
 const grocery = useGroceryStore()
 const pantry = usePantryStore()
 
+const collectionsStore = useCollectionsStore()
 const { isFav, fetchFav, toggleFav } = useFavorites()
 const { lastCook, fetchLastCook, logCook } = useCookedLog()
 const { noteBody, noteId, fetchNote, saveNote, deleteNote } = useVariantNotes()
@@ -712,6 +778,28 @@ const logDialog = reactive({
 
 // Notes dialog (F32)
 const noteDialog = reactive({ open: false, text: '' })
+
+// Collections (F44)
+const collectionPickerOpen = ref(false)
+const newCollectionName = ref('')
+const inAnyCollection = computed(
+  () => collectionsStore.collectionsForVariant(variantId.value).length > 0,
+)
+
+function toggleCollection(colId: string): void {
+  if (collectionsStore.hasVariant(colId, variantId.value)) {
+    collectionsStore.removeVariant(colId, variantId.value)
+  } else {
+    collectionsStore.addVariant(colId, variantId.value)
+  }
+}
+
+function createAndAdd(): void {
+  if (!newCollectionName.value.trim()) return
+  const col = collectionsStore.create(newCollectionName.value)
+  collectionsStore.addVariant(col.id, variantId.value)
+  newCollectionName.value = ''
+}
 
 // Cook mode (F39)
 const cookMode = ref(false)
