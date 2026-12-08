@@ -21,6 +21,13 @@
     </div>
 
     <template v-else>
+      <!-- Summary -->
+      <div v-if="totalGroupsWithRecipes > 0" class="text-caption text-grey-6 q-mb-sm">
+        {{ totalVariants }} recipes across {{ totalGroupsWithRecipes }} group{{
+          totalGroupsWithRecipes !== 1 ? 's' : ''
+        }}
+      </div>
+
       <!-- Cook-the-region progress (F49) -->
       <div v-if="totalGroupsWithRecipes > 0" class="q-mb-lg">
         <div class="row items-center q-mb-xs">
@@ -189,6 +196,7 @@ const newGroups = computed(() =>
 const totalGroupsWithRecipes = computed(
   () => groups.value.filter((g) => g.variant_count > 0).length,
 )
+const totalVariants = computed(() => groups.value.reduce((sum, g) => sum + g.variant_count, 0))
 const cookedGroupsCount = computed(() => groups.value.filter((g) => g.cooked_count > 0).length)
 const progressPct = computed(() =>
   totalGroupsWithRecipes.value
