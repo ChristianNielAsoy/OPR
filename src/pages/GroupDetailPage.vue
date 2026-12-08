@@ -37,8 +37,25 @@
         <div class="q-mt-sm">No recipes for this group yet.</div>
       </div>
 
+      <div v-if="variants.length > 1" class="row items-center q-mb-sm">
+        <div class="text-caption text-grey-6 q-mr-sm">Sort:</div>
+        <q-btn-toggle
+          v-model="sortKey"
+          flat
+          no-caps
+          dense
+          size="sm"
+          :options="[
+            { label: 'Name', value: 'name' },
+            { label: 'Time', value: 'time' },
+            { label: 'Status', value: 'status' },
+          ]"
+          toggle-color="primary"
+        />
+      </div>
+
       <q-card
-        v-for="v in variants"
+        v-for="v in sortedVariants"
         :key="v.id"
         flat
         bordered
@@ -72,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '@/boot/supabase'
 
@@ -93,6 +110,25 @@ const groupName = ref('')
 const variants = ref<VariantRow[]>([])
 const signatureIngredients = ref<string[]>([])
 const primaryArea = ref<{ name: string; level: string } | null>(null)
+const sortKey = ref<'name' | 'time' | 'status'>('name')
+
+const statusOrder: Record<string, number> = { tested: 0, sourced: 1, draft: 2 }
+
+const sortedVariants = computed(() => {
+  const list = [...variants.value]
+  if (sortKey.value === 'time') {
+    return list.sort((a, b) => {
+      if (a.time_mins === null && b.time_mins === null) return 0
+      if (a.time_mins === null) return 1
+      if (b.time_mins === null) return -1
+      return a.time_mins - b.time_mins
+    })
+  }
+  if (sortKey.value === 'status') {
+    return list.sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3))
+  }
+  return list.sort((a, b) => a.dish_name.localeCompare(b.dish_name))
+})
 
 function statusColor(s: string): string {
   return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'

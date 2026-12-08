@@ -80,6 +80,23 @@
         </a>
       </div>
 
+      <!-- Flavor tags -->
+      <div v-if="variant.flavor_tags" class="q-mb-sm q-gutter-xs">
+        <q-chip
+          v-for="tag in variant.flavor_tags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)"
+          :key="tag"
+          dense
+          outline
+          color="teal"
+          size="sm"
+        >
+          {{ tag }}
+        </q-chip>
+      </div>
+
       <!-- Cultural context note (F47) — dish description -->
       <div v-if="variant.dish_description" class="text-body2 text-grey-7 q-mb-md">
         {{ variant.dish_description }}
@@ -743,6 +760,7 @@ interface VariantDetail {
   status: string
   authenticity: string | null
   source_url: string | null
+  flavor_tags: string | null
   ingredients: VariantIngredient[]
   steps: { step_order: number; body: string }[]
 }
@@ -1183,7 +1201,7 @@ async function loadVariant(id: string): Promise<void> {
     .from('variants')
     .select(
       `
-      id, title, base_servings, time_mins, technique, status, authenticity, source_url,
+      id, title, base_servings, time_mins, technique, status, authenticity, source_url, flavor_tags,
       dish:dishes!dish_id ( id, name, description ),
       grp:groups!group_id ( name ),
       variant_ingredients (
@@ -1250,6 +1268,7 @@ async function loadVariant(id: string): Promise<void> {
     status: data.status,
     authenticity: data.authenticity as string | null,
     source_url: data.source_url,
+    flavor_tags: data.flavor_tags as string | null,
     ingredients,
     steps: [...((raw['steps'] as RawStep[]) ?? [])].sort((a, b) => a.step_order - b.step_order),
   }

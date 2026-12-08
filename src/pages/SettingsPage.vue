@@ -3,21 +3,39 @@
     <div class="text-h5 text-weight-bold q-mb-lg">Settings</div>
 
     <!-- Backup & Export (F36) -->
-    <div class="text-subtitle2 text-grey-6 text-uppercase q-mb-sm">Backup & Export</div>
+    <div class="text-subtitle2 text-grey-6 text-uppercase q-mb-sm">Backup & Restore</div>
     <q-card flat bordered class="q-mb-lg">
       <q-card-section>
         <div class="text-body2 q-mb-sm">
           Download all your personal data — pantry, favorites, cooked log, notes, collections, and
           planner — as a single JSON file.
         </div>
-        <q-btn
-          unelevated
-          color="primary"
-          no-caps
-          icon="download"
-          label="Export all data"
-          :loading="exporting"
-          @click="exportAll"
+        <div class="row q-gutter-sm">
+          <q-btn
+            unelevated
+            color="primary"
+            no-caps
+            icon="download"
+            label="Export all data"
+            :loading="exporting"
+            @click="exportAll"
+          />
+          <q-btn
+            outline
+            color="primary"
+            no-caps
+            icon="upload"
+            label="Import backup"
+            :loading="importing"
+            @click="triggerImport"
+          />
+        </div>
+        <input
+          ref="importFileInput"
+          type="file"
+          accept=".json"
+          class="hidden"
+          @change="onImportFile"
         />
       </q-card-section>
     </q-card>
@@ -71,6 +89,83 @@ const $q = useQuasar()
 const collectionsStore = useCollectionsStore()
 const plannerStore = usePlannerStore()
 const exporting = ref(false)
+const importing = ref(false)
+const importFileInput = ref<HTMLInputElement | null>(null)
+
+function triggerImport(): void {
+  importFileInput.value?.click()
+}
+
+async function onImportFile(evt: Event): Promise<void> {
+  const file = (evt.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  importing.value = true
+  try {
+    const text = await file.text()
+    const payload = JSON.parse(text) as Record<string, unknown>
+
+    const tasks: Promise<unknown>[] = []
+
+    if (Array.isArray(payload['pantry_items']) && payload['pantry_items'].length > 0) {
+      tasks.push(
+        supabase
+          .from('pantry_items')
+          .upsert(payload['pantry_items'] as object[], { onConflict: 'id' }),
+      )
+    }
+    if (Array.isArray(payload['favorites']) && payload['favorites'].length > 0) {
+      tasks.push(
+        supabase
+          .from('favorites')
+          .upsert(payload['favorites'] as object[], {
+            onConflict: 'user_id,variant_id',
+            ignoreDuplicates: true,
+          }),
+      )
+    }
+    if (Array.isArray(payload['cooked_log']) && payload['cooked_log'].length > 0) {
+      tasks.push(
+        supabase.from('cooked_log').upsert(payload['cooked_log'] as object[], { onConflict: 'id' }),
+      )
+    }
+    if (Array.isArray(payload['variant_notes']) && payload['variant_notes'].length > 0) {
+      tasks.push(
+        supabase
+          .from('variant_notes')
+          .upsert(payload['variant_notes'] as object[], { onConflict: 'id' }),
+      )
+    }
+    if (Array.isArray(payload['saved_swaps']) && payload['saved_swaps'].length > 0) {
+      tasks.push(
+        supabase
+          .from('saved_swaps')
+          .upsert(payload['saved_swaps'] as object[], {
+            onConflict: 'user_id,ingredient_id',
+            ignoreDuplicates: true,
+          }),
+      )
+    }
+
+    await Promise.all(tasks)
+
+    if (payload['collections'] && Array.isArray(payload['collections'])) {
+      collectionsStore.$patch({
+        collections: payload['collections'] as typeof collectionsStore.collections,
+      })
+    }
+    if (payload['planner'] && typeof payload['planner'] === 'object') {
+      const p = payload['planner'] as { week?: number; plan?: typeof plannerStore.plan }
+      if (p.plan) plannerStore.$patch({ plan: p.plan })
+    }
+
+    $q.notify({ type: 'positive', message: 'Backup restored successfully.' })
+  } catch {
+    $q.notify({ type: 'negative', message: 'Import failed. Check the file format.' })
+  } finally {
+    importing.value = false
+    if (importFileInput.value) importFileInput.value.value = ''
+  }
+}
 
 async function exportAll(): Promise<void> {
   exporting.value = true
