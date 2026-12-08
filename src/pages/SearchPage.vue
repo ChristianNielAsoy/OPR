@@ -121,10 +121,17 @@
           </q-item-label>
         </q-item-section>
         <q-item-section side>
-          <!-- F06.4: result type label -->
-          <q-chip dense :color="typeColor(item.result_type)" text-color="white" size="sm">
-            {{ item.result_type }}
-          </q-chip>
+          <div class="column items-end q-gutter-xs">
+            <q-chip dense :color="typeColor(item.result_type)" text-color="white" size="sm">
+              {{ item.result_type }}
+            </q-chip>
+            <q-icon
+              v-if="favSet.has(item.variant_id)"
+              name="favorite"
+              color="negative"
+              size="14px"
+            />
+          </div>
         </q-item-section>
       </q-item>
     </q-list>
@@ -219,6 +226,8 @@ const filterCategory = ref<string | null>(null)
 const categoryByVariant = ref<Record<string, string | null>>({})
 // cooked count per variant_id
 const cookedByVariant = ref<Record<string, number>>({})
+// favorites set — loaded on mount
+const favSet = ref<Set<string>>(new Set())
 
 // ── Category browse (F45) ─────────────────────────────────────────────────────
 
@@ -228,14 +237,18 @@ const browseResults = ref<VariantSearchResult[]>([])
 const browseLoading = ref(false)
 
 onMounted(async () => {
-  const { data } = await supabase.from('dishes').select('category').not('category', 'is', null)
+  const [catRes, favRes] = await Promise.all([
+    supabase.from('dishes').select('category').not('category', 'is', null),
+    supabase.from('favorites').select('variant_id'),
+  ])
   availableCategories.value = [
     ...new Set(
-      ((data ?? []) as { category: string | null }[])
+      ((catRes.data ?? []) as { category: string | null }[])
         .map((r) => r.category)
         .filter(Boolean) as string[],
     ),
   ].sort()
+  favSet.value = new Set(((favRes.data ?? []) as { variant_id: string }[]).map((r) => r.variant_id))
 })
 
 async function browseCategory(cat: string): Promise<void> {
