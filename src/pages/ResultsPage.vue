@@ -147,6 +147,18 @@
         </div>
       </div>
 
+      <!-- Match count summary -->
+      <div class="text-caption text-grey-6 q-mb-sm">
+        {{ allCards.length }} recipe{{ allCards.length !== 1 ? 's' : '' }} matched
+        <span v-if="hasFilters">
+          ·
+          {{
+            filtered.cook_now.length + filtered.missing_few.length + filtered.needs_swap.length
+          }}
+          shown
+        </span>
+      </div>
+
       <!-- Daily pick (F54) -->
       <q-banner
         v-if="dailyPick && !hasFilters"
