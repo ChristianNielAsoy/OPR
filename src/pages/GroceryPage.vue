@@ -5,6 +5,17 @@
       <q-btn
         v-if="grocery.items.length > 0"
         flat
+        round
+        dense
+        icon="content_copy"
+        color="grey-6"
+        @click="copyAsText"
+      >
+        <q-tooltip>Copy as text</q-tooltip>
+      </q-btn>
+      <q-btn
+        v-if="grocery.items.length > 0"
+        flat
         no-caps
         icon="delete_sweep"
         color="grey-6"
@@ -72,8 +83,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useQuasar } from 'quasar'
 import { useGroceryStore } from '@/stores/groceryStore'
 
+const $q = useQuasar()
 const grocery = useGroceryStore()
 
 const tickedCount = computed(() => grocery.items.filter((i) => grocery.isTicked(i.name)).length)
@@ -87,4 +100,19 @@ const groupedItems = computed(() => {
   }
   return Object.entries(map).map(([recipe, items]) => ({ recipe, items }))
 })
+
+function copyAsText(): void {
+  const lines: string[] = []
+  for (const group of groupedItems.value) {
+    lines.push(`${group.recipe}:`)
+    for (const item of group.items) {
+      const done = grocery.isTicked(item.name) ? '✓ ' : '• '
+      lines.push(`  ${done}${item.name}`)
+    }
+    lines.push('')
+  }
+  void navigator.clipboard.writeText(lines.join('\n').trim()).then(() => {
+    $q.notify({ type: 'positive', message: 'Grocery list copied', icon: 'content_copy' })
+  })
+}
 </script>
