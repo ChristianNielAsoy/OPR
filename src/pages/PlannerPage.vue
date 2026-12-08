@@ -1,14 +1,35 @@
 <template>
   <q-page class="q-pa-md">
     <div class="row items-center q-mb-lg">
-      <div class="text-h5 text-weight-bold col">
+      <q-btn flat round dense icon="chevron_left" color="grey-6" @click="planner.prevWeek()" />
+      <div class="text-h6 text-weight-bold col text-center">
         {{ planner.weekRange }}
-        <div class="text-caption text-grey-6 text-weight-regular">{{ planner.week }}</div>
+        <div class="text-caption text-grey-6 text-weight-regular">
+          {{ planner.week }}
+          <q-badge v-if="planner.isCurrentWeek" color="primary" class="q-ml-xs">This week</q-badge>
+        </div>
       </div>
+      <q-btn flat round dense icon="chevron_right" color="grey-6" @click="planner.nextWeek()" />
+    </div>
+    <div class="row justify-between items-center q-mb-sm">
+      <q-btn
+        v-if="!planner.isCurrentWeek"
+        flat
+        no-caps
+        dense
+        size="sm"
+        icon="today"
+        color="primary"
+        label="Go to current week"
+        @click="planner.goToCurrentWeek()"
+      />
+      <q-space v-else />
       <q-btn
         v-if="planner.totalMeals > 0"
         flat
         no-caps
+        dense
+        size="sm"
         icon="delete_sweep"
         color="grey-6"
         label="Clear week"
