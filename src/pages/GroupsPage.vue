@@ -34,6 +34,19 @@
     </div>
 
     <template v-else>
+      <!-- Group search — shown when there are many groups -->
+      <q-input
+        v-if="groups.length > 5"
+        v-model="groupSearch"
+        outlined
+        dense
+        clearable
+        placeholder="Filter groups…"
+        class="q-mb-sm"
+      >
+        <template #prepend><q-icon name="filter_list" size="16px" /></template>
+      </q-input>
+
       <!-- Summary -->
       <div v-if="totalGroupsWithRecipes > 0" class="text-caption text-grey-6 q-mb-sm">
         {{ totalVariants }} recipes across {{ totalGroupsWithRecipes }} group{{
@@ -190,6 +203,7 @@ const loading = ref(true)
 const groups = ref<GroupItem[]>([])
 const viewMode = ref<'tier' | 'region'>('tier')
 const onlyNew = ref(false)
+const groupSearch = ref('')
 
 const ISLAND_GROUPS: { label: string; prefixes: string[] }[] = [
   { label: 'Luzon', prefixes: ['01', '02', '03', '04', '05', '13', '14', '17'] },
@@ -207,7 +221,11 @@ const newGroups = computed(() =>
   groups.value.filter((g) => g.variant_count > 0 && g.cooked_count === 0),
 )
 
-const visibleGroups = computed(() => (onlyNew.value ? newGroups.value : groups.value))
+const visibleGroups = computed(() => {
+  const base = onlyNew.value ? newGroups.value : groups.value
+  const q = groupSearch.value.trim().toLowerCase()
+  return q ? base.filter((g) => g.name.toLowerCase().includes(q)) : base
+})
 
 const totalGroupsWithRecipes = computed(
   () => groups.value.filter((g) => g.variant_count > 0).length,
