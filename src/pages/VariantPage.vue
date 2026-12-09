@@ -106,18 +106,23 @@
       </div>
 
       <!-- Personal note (F32) — shown prominently -->
-      <q-card
-        v-if="noteBody"
-        flat
-        bordered
-        class="bg-yellow-1 q-mb-md cursor-pointer"
-        @click="openNoteDialog"
-      >
+      <q-card v-if="noteBody" flat bordered class="bg-yellow-1 q-mb-md">
         <q-card-section class="q-py-sm">
-          <div class="row items-start no-wrap">
-            <q-icon name="sticky_note_2" color="warning" class="q-mr-xs q-mt-xs" />
-            <div class="text-body2 col">{{ noteBody }}</div>
-            <q-icon name="edit" size="14px" color="grey-5" class="q-mt-xs" />
+          <div class="row items-start no-wrap q-gutter-xs">
+            <q-icon name="sticky_note_2" color="warning" class="q-mt-xs" />
+            <div class="text-body2 col cursor-pointer" @click="openNoteDialog">{{ noteBody }}</div>
+            <q-btn
+              flat
+              dense
+              round
+              icon="check_circle_outline"
+              color="positive"
+              size="sm"
+              @click="void resolveNoteAndClose()"
+            >
+              <q-tooltip>Mark as fixed</q-tooltip>
+            </q-btn>
+            <q-btn flat dense round icon="edit" color="grey-5" size="sm" @click="openNoteDialog" />
           </div>
         </q-card-section>
       </q-card>
@@ -824,16 +829,32 @@
     <!-- Notes dialog (F32) -->
     <q-dialog v-model="noteDialog.open" position="bottom">
       <q-card style="width: 100%; max-width: 480px">
-        <q-card-section>
+        <q-card-section class="q-pb-xs">
           <div class="text-h6">Your note</div>
         </q-card-section>
-        <q-card-section class="q-pt-none">
+        <q-card-section class="q-py-xs">
+          <div class="text-caption text-grey-6 q-mb-xs">What went wrong? (optional)</div>
+          <div class="q-gutter-xs">
+            <q-chip
+              v-for="chip in NOTE_CHIPS"
+              :key="chip.kind"
+              dense
+              clickable
+              :color="noteDialog.kind === chip.kind ? 'warning' : undefined"
+              :outline="noteDialog.kind !== chip.kind"
+              @click="selectNoteChip(chip.kind)"
+            >
+              {{ chip.label }}
+            </q-chip>
+          </div>
+        </q-card-section>
+        <q-card-section class="q-pt-xs">
           <q-input
             v-model="noteDialog.text"
             outlined
             type="textarea"
             autogrow
-            label="Note"
+            label="Details (optional)"
             hint="Shown at the top next time you open this recipe"
           />
         </q-card-section>
@@ -847,7 +868,13 @@
           />
           <q-space />
           <q-btn flat label="Cancel" v-close-popup />
-          <q-btn flat label="Save" color="primary" @click="void saveNoteAndClose()" />
+          <q-btn
+            flat
+            label="Save"
+            color="primary"
+            :disable="!noteDialog.text.trim() && noteDialog.kind === 'general'"
+            @click="void saveNoteAndClose()"
+          />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -947,7 +974,8 @@ const pantry = usePantryStore()
 const collectionsStore = useCollectionsStore()
 const { isFav, fetchFav, toggleFav } = useFavorites()
 const { lastCook, allCooks, fetchAllCooks, logCook, deleteCook } = useCookedLog()
-const { noteBody, noteId, fetchNote, saveNote, deleteNote } = useVariantNotes()
+const { noteBody, noteId, noteKind, fetchNote, saveNote, resolveNote, deleteNote } =
+  useVariantNotes()
 const { savedSwaps, fetchSavedSwaps, saveSwap, removeSavedSwap } = useSavedSwaps()
 
 const variantId = computed(() => route.params['id'] as string)
@@ -988,7 +1016,22 @@ const logDialog = reactive({
 })
 
 // Notes dialog (F32)
-const noteDialog = reactive({ open: false, text: '' })
+const noteDialog = reactive({ open: false, text: '', kind: 'general' })
+
+const NOTE_CHIPS: { kind: string; label: string }[] = [
+  { kind: 'too_salty', label: 'Too salty' },
+  { kind: 'too_sour', label: 'Too sour' },
+  { kind: 'too_sweet', label: 'Too sweet' },
+  { kind: 'too_spicy', label: 'Too spicy' },
+  { kind: 'bland', label: 'Bland' },
+  { kind: 'overcooked', label: 'Overcooked' },
+  { kind: 'undercooked', label: 'Undercooked' },
+  { kind: 'too_much', label: 'Too much of…' },
+]
+
+function selectNoteChip(kind: string): void {
+  noteDialog.kind = noteDialog.kind === kind ? 'general' : kind
+}
 
 // Planner (F51)
 const plannerStore = usePlannerStore()
@@ -1291,13 +1334,20 @@ async function quickLogCook(): Promise<void> {
 
 function openNoteDialog(): void {
   noteDialog.text = noteBody.value ?? ''
+  noteDialog.kind = noteKind.value ?? 'general'
   noteDialog.open = true
 }
 
 async function saveNoteAndClose(): Promise<void> {
-  if (!noteDialog.text.trim()) return
-  await saveNote(variantId.value, noteDialog.text.trim())
+  if (!noteDialog.text.trim() && noteDialog.kind === 'general') return
+  const body = noteDialog.text.trim()
+  await saveNote(variantId.value, body, noteDialog.kind)
   noteDialog.open = false
+}
+
+async function resolveNoteAndClose(): Promise<void> {
+  await resolveNote()
+  $q.notify({ type: 'positive', message: 'Note marked as fixed.' })
 }
 
 async function deleteNoteAndClose(): Promise<void> {
