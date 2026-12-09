@@ -107,6 +107,7 @@
             { label: 'Name', value: 'name' },
             { label: 'Time', value: 'time' },
             { label: 'Status', value: 'status' },
+            { label: 'New', value: 'new' },
           ]"
           toggle-color="primary"
         />
@@ -196,7 +197,7 @@ const groupName = ref('')
 const variants = ref<VariantRow[]>([])
 const signatureIngredients = ref<string[]>([])
 const primaryArea = ref<{ name: string; level: string } | null>(null)
-const sortKey = ref<'name' | 'time' | 'status'>('name')
+const sortKey = ref<'name' | 'time' | 'status' | 'new'>('name')
 const filterStatus = ref<'tested' | null>(null)
 
 const statusOrder: Record<string, number> = { tested: 0, sourced: 1, draft: 2 }
@@ -216,6 +217,14 @@ const sortedVariants = computed(() => {
   }
   if (sortKey.value === 'status') {
     return list.sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3))
+  }
+  if (sortKey.value === 'new') {
+    return list.sort((a, b) => {
+      const aNew = a.cooked_count === 0 ? 0 : 1
+      const bNew = b.cooked_count === 0 ? 0 : 1
+      if (aNew !== bNew) return aNew - bNew
+      return a.dish_name.localeCompare(b.dish_name)
+    })
   }
   return list.sort((a, b) => a.dish_name.localeCompare(b.dish_name))
 })
