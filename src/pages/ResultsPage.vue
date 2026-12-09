@@ -147,6 +147,38 @@
         </div>
       </div>
 
+      <!-- Sort control -->
+      <div class="q-mb-sm q-gutter-xs row items-center">
+        <div class="text-caption text-grey-6">Sort:</div>
+        <q-chip
+          clickable
+          dense
+          :color="sortMode === 'score' ? 'primary' : undefined"
+          :outline="sortMode !== 'score'"
+          @click="sortMode = 'score'"
+        >
+          Best match
+        </q-chip>
+        <q-chip
+          clickable
+          dense
+          :color="sortMode === 'simple' ? 'primary' : undefined"
+          :outline="sortMode !== 'simple'"
+          @click="sortMode = 'simple'"
+        >
+          Simplest
+        </q-chip>
+        <q-chip
+          clickable
+          dense
+          :color="sortMode === 'quick' ? 'primary' : undefined"
+          :outline="sortMode !== 'quick'"
+          @click="sortMode = 'quick'"
+        >
+          Quickest
+        </q-chip>
+      </div>
+
       <!-- Max missing control (F02.5) -->
       <div class="row items-center q-mb-sm q-gutter-xs">
         <div class="text-caption text-grey-6">Max missing:</div>
@@ -333,6 +365,7 @@ const filterTime = ref<string | null>(null)
 const filterDiet = ref<string | null>(null)
 const filterCategory = ref<string | null>(null)
 const filterFlavor = ref<string | null>(null)
+const sortMode = ref<'score' | 'simple' | 'quick'>('score')
 
 // Diet filter — variant IDs that contain a disallowed ingredient for the selected diet
 const dietExcludeIds = ref<Set<string>>(new Set())
@@ -518,10 +551,25 @@ function passesFilter(card: MatchResult): boolean {
   return true
 }
 
+function applySort(cards: MatchResult[]): MatchResult[] {
+  if (sortMode.value === 'simple') {
+    return [...cards].sort((a, b) => a.total_main - b.total_main)
+  }
+  if (sortMode.value === 'quick') {
+    return [...cards].sort((a, b) => {
+      if (a.time_mins === null && b.time_mins === null) return 0
+      if (a.time_mins === null) return 1
+      if (b.time_mins === null) return -1
+      return a.time_mins - b.time_mins
+    })
+  }
+  return cards
+}
+
 const filtered = computed((): MatchBuckets => ({
-  cook_now: buckets.value.cook_now.filter(passesFilter),
-  missing_few: buckets.value.missing_few.filter(passesFilter),
-  needs_swap: buckets.value.needs_swap.filter(passesFilter),
+  cook_now: applySort(buckets.value.cook_now.filter(passesFilter)),
+  missing_few: applySort(buckets.value.missing_few.filter(passesFilter)),
+  needs_swap: applySort(buckets.value.needs_swap.filter(passesFilter)),
 }))
 
 function clearFilters(): void {
