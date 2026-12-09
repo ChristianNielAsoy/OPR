@@ -165,7 +165,20 @@
                 </span>
               </div>
             </div>
-            <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
+            <div class="column items-center q-gutter-xs">
+              <q-icon name="chevron_right" color="grey-5" />
+              <q-btn
+                flat
+                round
+                dense
+                icon="add_shopping_cart"
+                color="grey-5"
+                size="xs"
+                @click.stop="void addToGrocery(v.id, v.dish_name)"
+              >
+                <q-tooltip>Add ingredients to grocery list</q-tooltip>
+              </q-btn>
+            </div>
           </div>
         </q-card-section>
       </q-card>
@@ -176,7 +189,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
+import { useGroceryStore } from '@/stores/groceryStore'
 
 interface VariantRow {
   id: string
@@ -190,6 +205,8 @@ interface VariantRow {
 
 const route = useRoute()
 const router = useRouter()
+const $q = useQuasar()
+const grocery = useGroceryStore()
 const groupId = route.params['id'] as string
 
 const loading = ref(true)
@@ -244,6 +261,24 @@ function cookRandom(): void {
   if (!pool.length) return
   const pick = pool[Math.floor(Math.random() * pool.length)]!
   void router.push(`/variant/${pick.id}`)
+}
+
+async function addToGrocery(variantId: string, dishName: string): Promise<void> {
+  const { data } = await supabase
+    .from('variant_ingredients')
+    .select('ingredient:ingredient_master!ingredient_id(name)')
+    .eq('variant_id', variantId)
+    .eq('optional', false)
+  const names = ((data ?? []) as any[])
+    .map((r) => (r.ingredient as { name: string } | null)?.name)
+    .filter(Boolean) as string[]
+  if (!names.length) return
+  grocery.addMany(names, dishName)
+  $q.notify({
+    type: 'positive',
+    message: `Added ${names.length} ingredients to grocery`,
+    icon: 'add_shopping_cart',
+  })
 }
 
 onMounted(async () => {
