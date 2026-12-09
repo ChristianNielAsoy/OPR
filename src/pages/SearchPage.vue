@@ -18,250 +18,257 @@
       <template #prepend><q-icon name="search" /></template>
     </q-input>
 
-    <!-- Not found (F06.5) -->
-    <q-banner v-if="notFound" class="bg-grey-2 q-mt-md rounded-borders" dense>
-      <template #avatar><q-icon name="search_off" color="grey-6" /></template>
-      No recipes found for "{{ searchQuery }}". Try a different spelling.
-    </q-banner>
+    <q-pull-to-refresh @refresh="onSearchRefresh">
+      <!-- Loading skeleton while searching -->
+      <SkeletonList v-if="loading && searchQuery.length >= 2" :count="5" class="q-mt-sm" />
 
-    <!-- Filter chips — appear only when results exist -->
-    <div v-if="activeResults.length > 0" class="q-mt-sm">
-      <!-- Browse category banner -->
-      <div v-if="browsingCategory" class="row items-center q-mb-xs q-gutter-xs">
-        <q-icon name="category" color="secondary" size="14px" />
-        <span class="text-caption text-weight-medium">{{ browsingCategory }}</span>
-        <q-btn flat dense round icon="close" size="xs" color="grey-6" @click="clearAll" />
-      </div>
-      <!-- Group filter -->
-      <div class="q-gutter-xs">
-        <q-chip
-          v-for="g in groupOptions"
-          :key="g"
-          clickable
-          dense
-          :color="filterGroup === g ? 'primary' : undefined"
-          :outline="filterGroup !== g"
-          @click="filterGroup = filterGroup === g ? null : g"
-        >
-          {{ g }}
-        </q-chip>
-      </div>
-      <!-- Category filter (F45) -->
-      <div v-if="categoryOptions.length > 1" class="q-mt-xs q-gutter-xs">
-        <q-chip
-          v-for="cat in categoryOptions"
-          :key="cat"
-          clickable
-          dense
-          :color="filterCategory === cat ? 'secondary' : undefined"
-          :outline="filterCategory !== cat"
-          @click="filterCategory = filterCategory === cat ? null : cat"
-        >
-          {{ cat }}
-        </q-chip>
-      </div>
-      <!-- Status filter -->
-      <div class="q-mt-xs q-gutter-xs">
-        <q-chip
-          v-if="hasTestedResults"
-          clickable
-          dense
-          :color="filterStatus === 'tested' ? 'positive' : undefined"
-          :outline="filterStatus !== 'tested'"
-          @click="filterStatus = filterStatus === 'tested' ? null : 'tested'"
-        >
-          tested only
-        </q-chip>
-        <!-- Favorites filter -->
-        <q-chip
-          v-if="favSet.size > 0"
-          clickable
-          dense
-          :color="filterFavs ? 'negative' : undefined"
-          :outline="!filterFavs"
-          icon="favorite"
-          @click="filterFavs = !filterFavs"
-        >
-          favorites only
-        </q-chip>
-      </div>
-    </div>
-
-    <!-- Result count -->
-    <div v-if="activeResults.length > 0" class="text-caption text-grey-6 q-mt-sm">
-      {{ filteredResults.length
-      }}{{
-        filteredResults.length !== activeResults.length ? ` of ${activeResults.length}` : ''
-      }}
-      result{{ filteredResults.length !== 1 ? 's' : '' }}
-    </div>
-
-    <!-- Results (F06.4 — labeled as dish / variant / ingredient) -->
-    <q-list v-if="filteredResults.length > 0" class="q-mt-xs" separator>
-      <q-item
-        v-for="item in filteredResults"
-        :key="item.variant_id"
-        clickable
-        @click="openVariant(item.variant_id)"
-      >
-        <q-item-section>
-          <q-item-label class="text-weight-medium">
-            {{ item.dish_name }}
-            <span v-if="item.variant_title !== item.dish_name" class="text-grey-6">
-              — {{ item.variant_title }}
-            </span>
-          </q-item-label>
-          <q-item-label caption class="row items-center q-gutter-xs">
-            <span v-if="item.group_name">
-              <q-icon name="place" size="12px" /> {{ item.group_name }}
-            </span>
-            <q-badge
-              v-if="categoryByVariant[item.variant_id]"
-              color="grey-3"
-              text-color="grey-7"
-              size="xs"
-            >
-              {{ categoryByVariant[item.variant_id] }}
-            </q-badge>
-            <q-badge :color="statusColor(item.status)" class="text-capitalize q-ml-xs">
-              {{ item.status }}
-            </q-badge>
-            <span v-if="cookedByVariant[item.variant_id]" class="text-positive q-ml-xs">
-              <q-icon name="restaurant" size="11px" />
-              {{ cookedByVariant[item.variant_id] }}×
-            </span>
-          </q-item-label>
-        </q-item-section>
-        <q-item-section side>
-          <div class="column items-end q-gutter-xs">
-            <q-chip dense :color="typeColor(item.result_type)" text-color="white" size="sm">
-              {{ item.result_type }}
-            </q-chip>
-            <div class="row q-gutter-xs">
-              <q-icon
-                v-if="favSet.has(item.variant_id)"
-                name="favorite"
-                color="negative"
-                size="14px"
-              />
-              <q-icon
-                v-if="plannerSet.has(item.variant_id)"
-                name="event_note"
-                color="primary"
-                size="14px"
-              >
-                <q-tooltip>In this week's planner</q-tooltip>
-              </q-icon>
-            </div>
-          </div>
-        </q-item-section>
-      </q-item>
-    </q-list>
-
-    <!-- Filter removed all results -->
-    <div
-      v-else-if="activeResults.length > 0 && filteredResults.length === 0"
-      class="text-center text-grey-6 q-mt-md"
-    >
-      No results match the selected filter.
-      <q-btn
-        flat
-        dense
-        no-caps
-        size="sm"
-        color="primary"
-        label="Clear filter"
-        class="q-ml-sm"
-        @click="
-          filterGroup = null
-          filterStatus = null
-          filterCategory = null
-        "
+      <!-- Not found (F06.5) -->
+      <EmptyState
+        v-else-if="notFound"
+        icon="manage_search"
+        title="No results"
+        :subtitle="`No recipes found for &quot;${searchQuery}&quot;`"
       />
-    </div>
 
-    <!-- Empty / initial state with recent searches + category browse -->
-    <div v-else-if="!loading && !browseLoading && !notFound">
-      <div v-if="recentSearches.length > 0" class="q-mt-md">
-        <div class="text-caption text-grey-6 q-mb-xs">Recent searches</div>
+      <!-- Filter chips — appear only when results exist -->
+      <div v-if="activeResults.length > 0" class="q-mt-sm">
+        <!-- Browse category banner -->
+        <div v-if="browsingCategory" class="row items-center q-mb-xs q-gutter-xs">
+          <q-icon name="category" color="secondary" size="14px" />
+          <span class="text-caption text-weight-medium">{{ browsingCategory }}</span>
+          <q-btn flat dense round icon="close" size="xs" color="grey-6" @click="clearAll" />
+        </div>
+        <!-- Group filter -->
         <div class="q-gutter-xs">
           <q-chip
-            v-for="term in recentSearches"
-            :key="term"
+            v-for="g in groupOptions"
+            :key="g"
             clickable
             dense
-            outline
-            color="primary"
-            icon="history"
-            @click="applyRecent(term)"
+            :color="filterGroup === g ? 'primary' : undefined"
+            :outline="filterGroup !== g"
+            @click="filterGroup = filterGroup === g ? null : g"
           >
-            {{ term }}
+            {{ g }}
           </q-chip>
         </div>
-      </div>
-
-      <!-- Browse by meal type (F45) -->
-      <div v-if="availableCategories.length > 0" class="q-mt-md">
-        <div class="text-caption text-grey-6 q-mb-xs">Browse by meal type</div>
-        <div class="q-gutter-xs">
+        <!-- Category filter (F45) -->
+        <div v-if="categoryOptions.length > 1" class="q-mt-xs q-gutter-xs">
           <q-chip
-            v-for="cat in availableCategories"
+            v-for="cat in categoryOptions"
             :key="cat"
             clickable
             dense
-            :color="browsingCategory === cat ? 'secondary' : undefined"
-            :outline="browsingCategory !== cat"
-            icon="category"
-            @click="void browseCategory(cat)"
+            :color="filterCategory === cat ? 'secondary' : undefined"
+            :outline="filterCategory !== cat"
+            @click="filterCategory = filterCategory === cat ? null : cat"
           >
             {{ cat }}
           </q-chip>
         </div>
-      </div>
-
-      <!-- Recently cooked -->
-      <div v-if="recentCooks.length > 0" class="q-mt-md">
-        <div class="text-caption text-grey-6 q-mb-xs">Recently cooked</div>
-        <q-list separator>
-          <q-item
-            v-for="cook in recentCooks"
-            :key="cook.id"
+        <!-- Status filter -->
+        <div class="q-mt-xs q-gutter-xs">
+          <q-chip
+            v-if="hasTestedResults"
             clickable
             dense
-            @click="openVariant(cook.variant_id)"
+            :color="filterStatus === 'tested' ? 'positive' : undefined"
+            :outline="filterStatus !== 'tested'"
+            @click="filterStatus = filterStatus === 'tested' ? null : 'tested'"
           >
-            <q-item-section>
-              <q-item-label class="text-weight-medium">{{ cook.dish_name }}</q-item-label>
-              <q-item-label caption>{{ cook.variant_title }}</q-item-label>
-            </q-item-section>
-            <q-item-section side>
-              <div class="row items-center q-gutter-xs">
-                <span class="text-caption text-grey-5">{{ cook.cooked_on }}</span>
-                <q-rating
-                  v-if="cook.rating"
-                  :model-value="cook.rating"
-                  size="xs"
-                  color="warning"
-                  readonly
-                />
-              </div>
-            </q-item-section>
-          </q-item>
-        </q-list>
+            tested only
+          </q-chip>
+          <!-- Favorites filter -->
+          <q-chip
+            v-if="favSet.size > 0"
+            clickable
+            dense
+            :color="filterFavs ? 'negative' : undefined"
+            :outline="!filterFavs"
+            icon="favorite"
+            @click="filterFavs = !filterFavs"
+          >
+            favorites only
+          </q-chip>
+        </div>
       </div>
 
-      <div
-        v-if="
-          recentSearches.length === 0 &&
-          availableCategories.length === 0 &&
-          recentCooks.length === 0
-        "
-        class="text-center q-mt-xl text-grey-6"
-      >
-        <q-icon name="menu_book" size="64px" />
-        <div class="q-mt-sm">Search by dish name, variant, or ingredient</div>
+      <!-- Result count -->
+      <div v-if="activeResults.length > 0" class="text-caption text-grey-6 q-mt-sm">
+        {{ filteredResults.length
+        }}{{
+          filteredResults.length !== activeResults.length ? ` of ${activeResults.length}` : ''
+        }}
+        result{{ filteredResults.length !== 1 ? 's' : '' }}
       </div>
-    </div>
+
+      <!-- Results (F06.4 — labeled as dish / variant / ingredient) -->
+      <q-list v-if="!loading && filteredResults.length > 0" class="q-mt-xs" separator>
+        <q-item
+          v-for="item in filteredResults"
+          :key="item.variant_id"
+          clickable
+          @click="openVariant(item.variant_id)"
+        >
+          <q-item-section>
+            <q-item-label class="text-weight-medium">
+              {{ item.dish_name }}
+              <span v-if="item.variant_title !== item.dish_name" class="text-grey-6">
+                — {{ item.variant_title }}
+              </span>
+            </q-item-label>
+            <q-item-label caption class="row items-center q-gutter-xs">
+              <span v-if="item.group_name">
+                <q-icon name="place" size="12px" /> {{ item.group_name }}
+              </span>
+              <q-badge
+                v-if="categoryByVariant[item.variant_id]"
+                color="grey-3"
+                text-color="grey-7"
+                size="xs"
+              >
+                {{ categoryByVariant[item.variant_id] }}
+              </q-badge>
+              <q-badge :color="statusColor(item.status)" class="text-capitalize q-ml-xs">
+                {{ item.status }}
+              </q-badge>
+              <span v-if="cookedByVariant[item.variant_id]" class="text-positive q-ml-xs">
+                <q-icon name="restaurant" size="11px" />
+                {{ cookedByVariant[item.variant_id] }}×
+              </span>
+            </q-item-label>
+          </q-item-section>
+          <q-item-section side>
+            <div class="column items-end q-gutter-xs">
+              <q-chip dense :color="typeColor(item.result_type)" text-color="white" size="sm">
+                {{ item.result_type }}
+              </q-chip>
+              <div class="row q-gutter-xs">
+                <q-icon
+                  v-if="favSet.has(item.variant_id)"
+                  name="favorite"
+                  color="negative"
+                  size="14px"
+                />
+                <q-icon
+                  v-if="plannerSet.has(item.variant_id)"
+                  name="event_note"
+                  color="primary"
+                  size="14px"
+                >
+                  <q-tooltip>In this week's planner</q-tooltip>
+                </q-icon>
+              </div>
+            </div>
+          </q-item-section>
+        </q-item>
+      </q-list>
+
+      <!-- Filter removed all results -->
+      <div
+        v-else-if="activeResults.length > 0 && filteredResults.length === 0"
+        class="text-center text-grey-6 q-mt-md"
+      >
+        No results match the selected filter.
+        <q-btn
+          flat
+          dense
+          no-caps
+          size="sm"
+          color="primary"
+          label="Clear filter"
+          class="q-ml-sm"
+          @click="
+            filterGroup = null
+            filterStatus = null
+            filterCategory = null
+          "
+        />
+      </div>
+
+      <!-- Empty / initial state with recent searches + category browse -->
+      <div v-else-if="!loading && !browseLoading && !notFound">
+        <div v-if="recentSearches.length > 0" class="q-mt-md">
+          <div class="text-caption text-grey-6 q-mb-xs">Recent searches</div>
+          <div class="q-gutter-xs">
+            <q-chip
+              v-for="term in recentSearches"
+              :key="term"
+              clickable
+              dense
+              outline
+              color="primary"
+              icon="history"
+              @click="applyRecent(term)"
+            >
+              {{ term }}
+            </q-chip>
+          </div>
+        </div>
+
+        <!-- Browse by meal type (F45) -->
+        <div v-if="availableCategories.length > 0" class="q-mt-md">
+          <div class="text-caption text-grey-6 q-mb-xs">Browse by meal type</div>
+          <div class="q-gutter-xs">
+            <q-chip
+              v-for="cat in availableCategories"
+              :key="cat"
+              clickable
+              dense
+              :color="browsingCategory === cat ? 'secondary' : undefined"
+              :outline="browsingCategory !== cat"
+              icon="category"
+              @click="void browseCategory(cat)"
+            >
+              {{ cat }}
+            </q-chip>
+          </div>
+        </div>
+
+        <!-- Recently cooked -->
+        <div v-if="recentCooks.length > 0" class="q-mt-md">
+          <div class="text-caption text-grey-6 q-mb-xs">Recently cooked</div>
+          <q-list separator>
+            <q-item
+              v-for="cook in recentCooks"
+              :key="cook.id"
+              clickable
+              dense
+              @click="openVariant(cook.variant_id)"
+            >
+              <q-item-section>
+                <q-item-label class="text-weight-medium">{{ cook.dish_name }}</q-item-label>
+                <q-item-label caption>{{ cook.variant_title }}</q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <div class="row items-center q-gutter-xs">
+                  <span class="text-caption text-grey-5">{{ cook.cooked_on }}</span>
+                  <q-rating
+                    v-if="cook.rating"
+                    :model-value="cook.rating"
+                    size="xs"
+                    color="warning"
+                    readonly
+                  />
+                </div>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </div>
+
+        <div
+          v-if="
+            recentSearches.length === 0 &&
+            availableCategories.length === 0 &&
+            recentCooks.length === 0
+          "
+          class="text-center q-mt-xl text-grey-6"
+        >
+          <q-icon name="menu_book" size="64px" />
+          <div class="q-mt-sm">Search by dish name, variant, or ingredient</div>
+        </div>
+      </div>
+    </q-pull-to-refresh>
   </q-page>
 </template>
 
@@ -269,6 +276,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVariantSearch } from '@/composables/useVariantSearch'
+import { useRecentSearches } from '@/composables/useRecentSearches'
+import SkeletonList from '@/components/SkeletonList.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import { usePlannerStore } from '@/stores/plannerStore'
 import { supabase } from '@/boot/supabase'
 import type { VariantSearchResult } from '@/composables/useVariantSearch'
@@ -454,26 +464,7 @@ async function fetchCookedCounts(): Promise<void> {
   cookedByVariant.value = map
 }
 
-const RECENT_KEY = 'chef_recent_searches'
-const MAX_RECENT = 8
-
-function loadRecent(): string[] {
-  try {
-    const raw = localStorage.getItem(RECENT_KEY)
-    return raw ? (JSON.parse(raw) as string[]) : []
-  } catch {
-    return []
-  }
-}
-
-function saveRecent(term: string): void {
-  const list = loadRecent().filter((t) => t !== term)
-  list.unshift(term)
-  localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)))
-  recentSearches.value = list.slice(0, MAX_RECENT)
-}
-
-const recentSearches = ref<string[]>(loadRecent())
+const { recentSearches, addSearch } = useRecentSearches()
 
 async function onSearch(value: string | number | null): Promise<void> {
   const q = String(value ?? '').trim()
@@ -489,7 +480,7 @@ async function onSearch(value: string | number | null): Promise<void> {
     return
   }
   await search(q)
-  saveRecent(q)
+  addSearch(q)
   filterGroup.value = null
   filterStatus.value = null
   filterCategory.value = null
@@ -513,6 +504,17 @@ function clearAll(): void {
 function applyRecent(term: string): void {
   searchQuery.value = term
   void onSearch(term)
+}
+
+async function onSearchRefresh(done: () => void): Promise<void> {
+  if (searchQuery.value.length >= 2) {
+    await search(searchQuery.value)
+    void fetchCategories()
+    void fetchCookedCounts()
+  } else if (browsingCategory.value) {
+    await browseCategory(browsingCategory.value)
+  }
+  done()
 }
 
 function openVariant(variantId: string): void {

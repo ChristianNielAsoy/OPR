@@ -1,1 +1,241 @@
-// app global css
+// CHEF — global design tokens, typography, transitions, dark mode, reduce motion
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,300..700&display=swap');
+
+// ─── Design tokens ──────────────────────────────────────────────────────────
+
+:root {
+  --chef-space-1: 4px;
+  --chef-space-2: 8px;
+  --chef-space-3: 12px;
+  --chef-space-4: 16px;
+  --chef-space-5: 20px;
+  --chef-space-6: 24px;
+  --chef-space-7: 28px;
+  --chef-space-8: 32px;
+
+  --chef-radius-sm: 8px;
+  --chef-radius-md: 12px;
+  --chef-radius-lg: 20px;
+  --chef-radius-pill: 100px;
+
+  --chef-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.06);
+
+  --chef-nav-height: 60px;
+  --chef-header-height: 56px;
+
+  --chef-primary: #c0581a;
+  --chef-espresso: #1c1410;
+  --chef-gold: #e8a020;
+  --chef-sage: #3d7a5a;
+  --chef-bg: #fafaf9;
+  --chef-surface: #ffffff;
+  --chef-on-bg: #2d1a0e;
+  --chef-muted: #757575;
+  --chef-divider: rgba(0, 0, 0, 0.07);
+}
+
+// ─── Base ────────────────────────────────────────────────────────────────────
+
+body,
+.q-app {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  background: var(--chef-bg);
+  color: var(--chef-on-bg);
+}
+
+// ─── Typography helpers ───────────────────────────────────────────────────────
+
+.chef-page-title {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--chef-on-bg);
+}
+
+.chef-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--chef-muted);
+  border-left: 3px solid var(--chef-primary);
+  padding-left: 8px;
+}
+
+.chef-caption {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--chef-muted);
+}
+
+.chef-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--chef-muted);
+}
+
+// ─── Card ────────────────────────────────────────────────────────────────────
+
+.chef-card {
+  background: var(--chef-surface);
+  border: 1px solid var(--chef-divider);
+  border-radius: var(--chef-radius-md);
+  box-shadow: var(--chef-shadow);
+  transition: transform 100ms ease;
+
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+.chef-status-bar {
+  height: 3px;
+  border-radius: var(--chef-radius-md) var(--chef-radius-md) 0 0;
+}
+
+// ─── Meta row (group / time / technique) ─────────────────────────────────────
+
+.chef-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--chef-muted);
+}
+
+// ─── Page transitions ─────────────────────────────────────────────────────────
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 200ms ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.slide-left-enter-active,
+.slide-left-leave-active {
+  transition:
+    transform 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.slide-left-enter-from {
+  transform: translateX(32px);
+  opacity: 0;
+}
+.slide-left-leave-to {
+  transform: translateX(-32px);
+  opacity: 0;
+}
+
+.slide-right-enter-active,
+.slide-right-leave-active {
+  transition:
+    transform 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.slide-right-enter-from {
+  transform: translateX(-32px);
+  opacity: 0;
+}
+.slide-right-leave-to {
+  transform: translateX(32px);
+  opacity: 0;
+}
+
+// ─── Heart pop micro-interaction ─────────────────────────────────────────────
+
+@keyframes chef-heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  70% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.chef-heart-pop {
+  animation: chef-heart-pop 320ms cubic-bezier(0.17, 0.89, 0.32, 1.28);
+}
+
+// ─── Notifications ───────────────────────────────────────────────────────────
+
+.q-notification {
+  border-radius: var(--chef-radius-pill) !important;
+}
+
+// ─── Dark mode ───────────────────────────────────────────────────────────────
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chef-bg: #0e0b08;
+    --chef-surface: #1c1410;
+    --chef-on-bg: #f5ede0;
+    --chef-muted: #a09080;
+    --chef-divider: rgba(255, 255, 255, 0.08);
+  }
+
+  body,
+  .q-app {
+    background: #0e0b08;
+    color: #f5ede0;
+  }
+
+  .chef-card {
+    background: #1c1410;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .chef-bottom-nav {
+    background: #1c1410 !important;
+    border-top-color: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .q-item {
+    color: #f5ede0;
+  }
+
+  .q-page {
+    background: #0e0b08;
+  }
+
+  .q-toolbar {
+    background: #1c1410;
+  }
+}
+
+// ─── Reduce motion ───────────────────────────────────────────────────────────
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .slide-left-enter-active,
+  .slide-left-leave-active,
+  .slide-right-enter-active,
+  .slide-right-leave-active {
+    transition: none !important;
+  }
+
+  .q-skeleton {
+    animation: none !important;
+  }
+
+  .chef-heart-pop {
+    animation: none !important;
+  }
+
+  .chef-card {
+    transition: none !important;
+  }
+}

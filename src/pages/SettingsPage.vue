@@ -265,32 +265,29 @@ async function onImportFile(evt: Event): Promise<void> {
     await Promise.all(tasks)
 
     if (payload['collections'] && Array.isArray(payload['collections'])) {
-      collectionsStore.$patch({
-        collections: payload['collections'] as typeof collectionsStore.collections,
-      })
+      await collectionsStore.importCollections(
+        payload['collections'] as Parameters<typeof collectionsStore.importCollections>[0],
+      )
     }
     if (payload['planner'] && typeof payload['planner'] === 'object') {
-      const p = payload['planner'] as { week?: number; plan?: typeof plannerStore.plan }
-      if (p.plan) plannerStore.$patch({ plan: p.plan })
+      const p = payload['planner'] as {
+        week?: string
+        plan?: Record<
+          number,
+          Array<{ variant_id: string; dish_name: string; variant_title: string }>
+        >
+      }
+      if (p.plan && p.week) await plannerStore.importPlan(p.week, p.plan)
     }
     if (payload['pantry_prefs'] && typeof payload['pantry_prefs'] === 'object') {
-      const prefs = payload['pantry_prefs'] as {
-        staples_on?: boolean
-        excluded_staple_ids?: string[]
-        use_it_up?: boolean
-      }
-      if (typeof prefs.staples_on === 'boolean') {
-        if (pantryStore.staplesOn !== prefs.staples_on) pantryStore.toggleStaples()
-      }
-      if (Array.isArray(prefs.excluded_staple_ids)) {
-        pantryStore.$patch({ excludedStapleIds: prefs.excluded_staple_ids })
-      }
-      if (typeof prefs.use_it_up === 'boolean') {
-        if (pantryStore.useItUp !== prefs.use_it_up) pantryStore.useItUp = prefs.use_it_up
-      }
+      await pantryStore.applySettings(
+        payload['pantry_prefs'] as Parameters<typeof pantryStore.applySettings>[0],
+      )
     }
     if (payload['grocery_items'] && Array.isArray(payload['grocery_items'])) {
-      groceryStore.$patch({ items: payload['grocery_items'] as typeof groceryStore.items })
+      await groceryStore.importItems(
+        payload['grocery_items'] as Parameters<typeof groceryStore.importItems>[0],
+      )
     }
 
     $q.notify({ type: 'positive', message: 'Backup restored successfully.' })
@@ -305,17 +302,35 @@ async function onImportFile(evt: Event): Promise<void> {
 async function exportAll(): Promise<void> {
   exporting.value = true
   try {
-    const [pantryRes, favsRes, logRes, notesRes, swapsRes] = await Promise.all([
-      supabase.from('pantry_items').select('*'),
-      supabase.from('favorites').select('*'),
-      supabase.from('cooked_log').select('*'),
-      supabase.from('variant_notes').select('*'),
-      supabase.from('saved_swaps').select('*'),
-    ])
+    const [pantryRes, favsRes, logRes, notesRes, swapsRes, collectionsRes, cvRes, groceryRes] =
+      await Promise.all([
+        supabase.from('pantry_items').select('*'),
+        supabase.from('favorites').select('*'),
+        supabase.from('cooked_log').select('*'),
+        supabase.from('variant_notes').select('*'),
+        supabase.from('saved_swaps').select('*'),
+        supabase.from('collections').select('id, name, created_at').order('created_at'),
+        supabase.from('collection_variants').select('collection_id, variant_id'),
+        supabase.from('grocery_items').select('id, name, from_variant').order('created_at'),
+      ])
+
+    // Rebuild collections with variant_ids for a portable backup format.
+    const variantsByCol: Record<string, string[]> = {}
+    for (const cv of (cvRes.data ?? []) as { collection_id: string; variant_id: string }[]) {
+      if (!variantsByCol[cv.collection_id]) variantsByCol[cv.collection_id] = []
+      variantsByCol[cv.collection_id]!.push(cv.variant_id)
+    }
+    const collectionsExport = (
+      (collectionsRes.data ?? []) as { id: string; name: string; created_at: string }[]
+    ).map((c) => ({ ...c, variant_ids: variantsByCol[c.id] ?? [] }))
+
+    const groceryExport = (
+      (groceryRes.data ?? []) as { id: string; name: string; from_variant: string | null }[]
+    ).map((r) => ({ name: r.name, fromVariant: r.from_variant ?? '' }))
 
     const payload = {
       exported_at: new Date().toISOString(),
-      collections: collectionsStore.collections,
+      collections: collectionsExport,
       planner: {
         week: plannerStore.week,
         plan: plannerStore.plan,
@@ -325,7 +340,7 @@ async function exportAll(): Promise<void> {
         excluded_staple_ids: pantryStore.excludedStapleIds,
         use_it_up: pantryStore.useItUp,
       },
-      grocery_items: groceryStore.items,
+      grocery_items: groceryExport,
       pantry_items: pantryRes.data ?? [],
       favorites: favsRes.data ?? [],
       cooked_log: logRes.data ?? [],

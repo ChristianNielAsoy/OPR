@@ -163,6 +163,7 @@ function saveRename(): void {
 }
 
 onMounted(async () => {
+  await cols.fetchCollections()
   if (!collection.value || !collection.value.variant_ids.length) {
     loading.value = false
     return

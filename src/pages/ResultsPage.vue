@@ -1,25 +1,21 @@
 <template>
   <q-page class="q-pa-md">
     <!-- Loading -->
-    <div v-if="loading" class="flex flex-center q-mt-xl">
-      <q-spinner-dots color="primary" size="48px" />
+    <div v-if="loading" class="q-pa-xs">
+      <SkeletonCard v-for="n in 4" :key="n" />
     </div>
 
     <!-- No matches -->
-    <div v-else-if="noMatches" class="text-center q-mt-xl text-grey-6">
-      <q-icon name="no_meals" size="64px" />
-      <div class="text-h6 q-mt-sm">No matches</div>
-      <div class="text-body2 q-mt-xs">Try adding more ingredients.</div>
-      <q-btn
-        flat
-        label="Back to pantry"
-        icon="arrow_back"
-        class="q-mt-md"
-        @click="$router.back()"
-      />
-    </div>
+    <EmptyState
+      v-else-if="noMatches"
+      icon="no_meals"
+      title="No matches"
+      subtitle="Try adding more ingredients to your pantry"
+      action-label="Back to pantry"
+      @action="$router.back()"
+    />
 
-    <template v-else>
+    <q-pull-to-refresh v-else @refresh="onRefresh">
       <!-- Surprise me (F42) -->
       <div class="row justify-end q-mb-xs">
         <q-btn
@@ -192,7 +188,7 @@
           :disable="maxMissing <= 0 || loading"
           @click="
             maxMissing--
-            void rerun()
+            rerun()
           "
         />
         <span class="text-caption text-weight-medium" style="min-width: 16px; text-align: center">{{
@@ -321,7 +317,7 @@
           @click="clearFilters"
         />
       </div>
-    </template>
+    </q-pull-to-refresh>
   </q-page>
 </template>
 
@@ -334,6 +330,8 @@ import { usePantryStore } from '@/stores/pantryStore'
 import { useMatchStore } from '@/stores/matchStore'
 import BucketSection from '@/components/BucketSection.vue'
 import { useGroceryStore } from '@/stores/groceryStore'
+import SkeletonCard from '@/components/SkeletonCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import type { MatchResult, MatchBuckets } from '@/composables/useMatchVariants'
 import type { PantryItem } from '@/stores/pantryStore'
 
@@ -355,6 +353,11 @@ async function rerun(): Promise<void> {
   void enrichWithSiblings(all)
   void enrichWithMeta(all)
   void enrichWithCookedCounts(all)
+}
+
+async function onRefresh(done: () => void): Promise<void> {
+  await rerun()
+  done()
 }
 
 // ── Filters (F20) ─────────────────────────────────────────────────────────────

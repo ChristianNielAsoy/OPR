@@ -68,21 +68,21 @@ Recommendation: ship Phase 1 alone first (~3.5 months part-time), cook from it f
 
 Done when: pick ingredients, get ranked recipes from 30 seeded dishes, swap an item, scale servings, add your own recipe.
 
-| ID  | Feature                                                |
-| --- | ------------------------------------------------------ |
-| F01 | Pantry matcher                                         |
-| F02 | Cook now / Missing 1-2 / Needs a swap results          |
-| F03 | Ingredient name matching (aliases, parent ingredients) |
-| F04 | Assumed staples                                        |
-| F05 | "Why it matched" card                                  |
-| F06 | Search by name                                         |
-| F07 | Dish with regional variants                            |
-| F08 | Servings adjuster                                      |
-| F09 | Ingredient swaps                                       |
-| F10 | Swap-aware matching                                    |
-| F11 | Add/edit/delete recipes                                |
-| F12 | Recipe status label (draft, sourced, tested)           |
-| F13 | Starter recipe set (30 recipes, 5-6 Tier A groups)     |
+| ID  | Feature                                                                           |
+| --- | --------------------------------------------------------------------------------- |
+| F01 | Pantry matcher                                                                    |
+| F02 | Cook now / Missing 1-2 / Needs a swap results                                     |
+| F03 | Ingredient name matching (aliases, parent ingredients)                            |
+| F04 | Assumed staples                                                                   |
+| F05 | "Why it matched" card                                                             |
+| F06 | Search by name                                                                    |
+| F07 | Dish with regional variants                                                       |
+| F08 | Servings adjuster                                                                 |
+| F09 | Ingredient swaps                                                                  |
+| F10 | Swap-aware matching                                                               |
+| F11 | Add/edit/delete recipes                                                           |
+| F12 | Recipe status label (draft, sourced, tested)                                      |
+| F13 | Starter recipe set (30 recipes, 5-6 Tier A groups)                                |
 | F32 | Notes per recipe (shown at top on next cook; quick chips + free text; mark fixed) |
 
 ### Phase 2: Core+ (Should)
@@ -113,28 +113,28 @@ Done when: pick ingredients, get ranked recipes from 30 seeded dishes, swap an i
 
 **2C. Cooking, personal cookbook, notes, prices, nutrition**
 
-| ID               | Feature                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| F28              | Prep checklist                                                                       |
-| F29              | Add missing to grocery list                                                          |
-| F30              | Saved personal swaps                                                                 |
-| F31              | Favorites                                                                            |
-| F32 _(enhanced)_ | Notes — ingredient-level notes with adjusted amounts (richer version; see F67)       |
-| F33              | Cooked log (date and rating)                                                         |
-| F34              | Authenticity label (traditional, adapted, my version)                                |
-| F35              | Source link                                                                          |
-| F36              | JSON export/backup                                                                   |
-| F37              | Import from link, text, or paste (saved as draft)                                    |
-| F52              | Cost per serving (PHP) _(moved from Phase 4)_                                        |
-| F57              | Nutrition per serving: calories, protein, carbs, fat, sodium (labeled "estimated")   |
-| F58              | Nutrition filters ("under X kcal", "low sodium") and variant side-by-side compare    |
-| F59              | Swap nutrition change ("swap adds ~40 kcal, -300 mg sodium per serving")             |
-| F60              | Ingredient price log (your own prices)                                               |
-| F63              | Budget filter ("under ₱X") on matcher and browse                                    |
-| F65              | Cheapest swap suggestions ("swap X for Y, save ₱Z")                                 |
-| F67              | Ingredient-level cooking notes with adjusted amounts                                 |
-| F68              | "Add gradually" hints for salt, patis, vinegar, sugar, chili                         |
-| F18 _(enhanced)_ | "Buy 1, unlock more" — now shows estimated cost                                      |
+| ID               | Feature                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| F28              | Prep checklist                                                                     |
+| F29              | Add missing to grocery list                                                        |
+| F30              | Saved personal swaps                                                               |
+| F31              | Favorites                                                                          |
+| F32 _(enhanced)_ | Notes — ingredient-level notes with adjusted amounts (richer version; see F67)     |
+| F33              | Cooked log (date and rating)                                                       |
+| F34              | Authenticity label (traditional, adapted, my version)                              |
+| F35              | Source link                                                                        |
+| F36              | JSON export/backup                                                                 |
+| F37              | Import from link, text, or paste (saved as draft)                                  |
+| F52              | Cost per serving (PHP) _(moved from Phase 4)_                                      |
+| F57              | Nutrition per serving: calories, protein, carbs, fat, sodium (labeled "estimated") |
+| F58              | Nutrition filters ("under X kcal", "low sodium") and variant side-by-side compare  |
+| F59              | Swap nutrition change ("swap adds ~40 kcal, -300 mg sodium per serving")           |
+| F60              | Ingredient price log (your own prices)                                             |
+| F63              | Budget filter ("under ₱X") on matcher and browse                                   |
+| F65              | Cheapest swap suggestions ("swap X for Y, save ₱Z")                                |
+| F67              | Ingredient-level cooking notes with adjusted amounts                               |
+| F68              | "Add gradually" hints for salt, patis, vinegar, sugar, chili                       |
+| F18 _(enhanced)_ | "Buy 1, unlock more" — now shows estimated cost                                    |
 
 ### Phase 3: Extras (Could)
 
@@ -159,14 +159,14 @@ Done when: pick ingredients, get ranked recipes from 30 seeded dishes, swap an i
 
 ### Phase 4: Nice-to-have (Later)
 
-| ID  | Feature                                                           |
-| --- | ----------------------------------------------------------------- |
-| F50 | Offline reading                                                   |
-| F51 | Weekly meal planner _(+ weekly budget when Phase 4 ships)_        |
-| F53 | Map views (group, dish, cooked)                                   |
-| F54 | Daily pick                                                        |
-| F55 | Photo scan of ingredients                                         |
-| F56 | Voice add to pantry                                               |
+| ID  | Feature                                                    |
+| --- | ---------------------------------------------------------- |
+| F50 | Offline reading                                            |
+| F51 | Weekly meal planner _(+ weekly budget when Phase 4 ships)_ |
+| F53 | Map views (group, dish, cooked)                            |
+| F54 | Daily pick                                                 |
+| F55 | Photo scan of ingredients                                  |
+| F56 | Voice add to pantry                                        |
 
 ---
 

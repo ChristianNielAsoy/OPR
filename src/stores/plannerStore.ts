@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import { supabase } from '@/boot/supabase'
 
 export interface PlannedMeal {
+  id: string // meal_plan_meals.id — needed for deletion
   variant_id: string
   dish_name: string
   variant_title: string
@@ -9,7 +11,6 @@ export interface PlannedMeal {
 
 // Day keys: 0=Mon…6=Sun
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const STORAGE_KEY = 'chef_weekly_plan'
 
 type WeekPlan = Record<number, PlannedMeal[]>
 
@@ -34,89 +35,156 @@ function mondayOfISOWeek(weekStr: string): Date {
   return monday
 }
 
-interface StoredData {
-  week: string
-  // new format: map from ISO week string to its plan
-  plans?: Record<string, WeekPlan>
-  // old format (single plan) — migrated on load
-  plan?: WeekPlan
-}
-
-function loadFromStorage(): { week: string; plans: Record<string, WeekPlan> } {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { week: '', plans: {} }
-    const stored = JSON.parse(raw) as StoredData
-    if (stored.plans) return { week: stored.week, plans: stored.plans }
-    // Migrate old single-week format
-    if (stored.plan && stored.week) {
-      return { week: stored.week, plans: { [stored.week]: stored.plan } }
-    }
-    return { week: '', plans: {} }
-  } catch {
-    return { week: '', plans: {} }
-  }
-}
-
 export const usePlannerStore = defineStore('planner', () => {
   const currentWeek = getISOWeek(new Date())
-  const saved = loadFromStorage()
-  const plans = ref<Record<string, WeekPlan>>(saved.plans)
-  const week = ref(saved.week || currentWeek)
+  const week = ref(currentWeek)
+  const plan = ref<WeekPlan>({})
 
   const dayLabels = DAY_LABELS
 
-  function persist(): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ week: week.value, plans: plans.value }))
+  // ── Fetch ──────────────────────────────────────────────────────────────────
+
+  async function fetchWeekMeals(weekStr: string): Promise<void> {
+    const { data } = await supabase
+      .from('meal_plan_meals')
+      .select('id, day_of_week, variant_id, dish_name, variant_title')
+      .eq('week_iso', weekStr)
+      .order('id')
+
+    const newPlan: WeekPlan = {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const row of (data ?? []) as any[]) {
+      const day = row.day_of_week as number
+      if (!newPlan[day]) newPlan[day] = []
+      newPlan[day]!.push({
+        id: row.id as string,
+        variant_id: row.variant_id as string,
+        dish_name: row.dish_name as string,
+        variant_title: row.variant_title as string,
+      })
+    }
+    plan.value = newPlan
   }
 
-  const plan = computed(() => plans.value[week.value] ?? {})
+  // ── Queries ────────────────────────────────────────────────────────────────
 
   function getMeals(day: number): PlannedMeal[] {
     return plan.value[day] ?? []
   }
 
-  function addMeal(day: number, meal: PlannedMeal): void {
-    if (!plans.value[week.value]) plans.value[week.value] = {}
-    if (!plans.value[week.value]![day]) plans.value[week.value]![day] = []
-    plans.value[week.value]![day]!.push(meal)
-    persist()
+  // ── Mutations ──────────────────────────────────────────────────────────────
+
+  async function addMeal(day: number, meal: Omit<PlannedMeal, 'id'>): Promise<void> {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return
+
+    // Optimistic — use a temp UUID replaced after the insert completes.
+    const tempId = crypto.randomUUID()
+    if (!plan.value[day]) plan.value[day] = []
+    plan.value[day]!.push({ id: tempId, ...meal })
+
+    const { data, error } = await supabase
+      .from('meal_plan_meals')
+      .insert({
+        user_id: user.id,
+        week_iso: week.value,
+        day_of_week: day,
+        variant_id: meal.variant_id,
+        dish_name: meal.dish_name,
+        variant_title: meal.variant_title,
+      })
+      .select('id')
+      .single()
+
+    if (error) {
+      plan.value[day] = plan.value[day]!.filter((m) => m.id !== tempId)
+      return
+    }
+    const idx = plan.value[day]!.findIndex((m) => m.id === tempId)
+    if (idx !== -1) plan.value[day]![idx]!.id = (data as { id: string }).id
   }
 
-  function removeMeal(day: number, index: number): void {
-    plans.value[week.value]?.[day]?.splice(index, 1)
-    persist()
+  async function removeMeal(day: number, idx: number): Promise<void> {
+    const meals = plan.value[day]
+    const meal = meals?.[idx]
+    if (!meal) return
+    plan.value[day] = meals.filter((_, i) => i !== idx) // optimistic
+    await supabase.from('meal_plan_meals').delete().eq('id', meal.id)
   }
 
-  function clearDay(day: number): void {
-    if (plans.value[week.value]) delete plans.value[week.value]![day]
-    persist()
+  async function clearDay(day: number): Promise<void> {
+    if (!plan.value[day]?.length) return
+    delete plan.value[day] // optimistic
+    await supabase
+      .from('meal_plan_meals')
+      .delete()
+      .eq('week_iso', week.value)
+      .eq('day_of_week', day)
   }
 
-  function clearAll(): void {
-    plans.value[week.value] = {}
-    persist()
+  async function clearAll(): Promise<void> {
+    plan.value = {} // optimistic
+    await supabase.from('meal_plan_meals').delete().eq('week_iso', week.value)
   }
 
-  function offsetWeek(delta: number): void {
+  // ── Week navigation ────────────────────────────────────────────────────────
+
+  async function prevWeek(): Promise<void> {
     const monday = mondayOfISOWeek(week.value)
-    monday.setDate(monday.getDate() + delta * 7)
+    monday.setDate(monday.getDate() - 7)
     week.value = getISOWeek(monday)
-    persist()
+    await fetchWeekMeals(week.value)
   }
 
-  function prevWeek(): void {
-    offsetWeek(-1)
+  async function nextWeek(): Promise<void> {
+    const monday = mondayOfISOWeek(week.value)
+    monday.setDate(monday.getDate() + 7)
+    week.value = getISOWeek(monday)
+    await fetchWeekMeals(week.value)
   }
 
-  function nextWeek(): void {
-    offsetWeek(1)
-  }
-
-  function goToCurrentWeek(): void {
+  async function goToCurrentWeek(): Promise<void> {
     week.value = currentWeek
-    persist()
+    await fetchWeekMeals(week.value)
   }
+
+  // ── Import (SettingsPage restore) ─────────────────────────────────────────
+
+  async function importPlan(
+    weekStr: string,
+    incomingPlan: Record<
+      number,
+      Array<{ variant_id: string; dish_name: string; variant_title: string }>
+    >,
+  ): Promise<void> {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return
+
+    await supabase.from('meal_plan_meals').delete().eq('week_iso', weekStr)
+
+    const rows: object[] = []
+    for (const [dayStr, meals] of Object.entries(incomingPlan)) {
+      for (const meal of meals) {
+        rows.push({
+          user_id: user.id,
+          week_iso: weekStr,
+          day_of_week: parseInt(dayStr, 10),
+          variant_id: meal.variant_id,
+          dish_name: meal.dish_name,
+          variant_title: meal.variant_title,
+        })
+      }
+    }
+    if (rows.length) await supabase.from('meal_plan_meals').insert(rows)
+
+    if (week.value === weekStr) await fetchWeekMeals(weekStr)
+  }
+
+  // ── Computed ───────────────────────────────────────────────────────────────
 
   const isCurrentWeek = computed(() => week.value === currentWeek)
 
@@ -124,7 +192,6 @@ export const usePlannerStore = defineStore('planner', () => {
     Object.values(plan.value).reduce((acc, meals) => acc + meals.length, 0),
   )
 
-  // e.g. "Dec 9–15"
   const weekRange = computed(() => {
     const monday = mondayOfISOWeek(week.value)
     const sunday = new Date(monday)
@@ -142,9 +209,11 @@ export const usePlannerStore = defineStore('planner', () => {
       .map((m) => m.variant_id),
   )
 
+  // ── Auto-fetch current week on store creation ──────────────────────────────
+  void fetchWeekMeals(currentWeek)
+
   return {
     plan,
-    plans,
     week,
     weekRange,
     isCurrentWeek,
@@ -157,6 +226,8 @@ export const usePlannerStore = defineStore('planner', () => {
     prevWeek,
     nextWeek,
     goToCurrentWeek,
+    fetchWeekMeals,
+    importPlan,
     totalMeals,
     allVariantIds,
   }

@@ -33,6 +33,137 @@ export type Database = {
           },
         ]
       }
+      collection_variants: {
+        Row: {
+          collection_id: string
+          variant_id: string
+        }
+        Insert: {
+          collection_id: string
+          variant_id: string
+        }
+        Update: {
+          collection_id?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'collection_variants_collection_id_fkey'
+            columns: ['collection_id']
+            referencedRelation: 'collections'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'collection_variants_variant_id_fkey'
+            columns: ['variant_id']
+            referencedRelation: 'variants'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      collections: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grocery_items: {
+        Row: {
+          created_at: string
+          from_variant: string | null
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_variant?: string | null
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_variant?: string | null
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      meal_plan_meals: {
+        Row: {
+          day_of_week: number
+          dish_name: string
+          id: string
+          user_id: string
+          variant_id: string
+          variant_title: string
+          week_iso: string
+        }
+        Insert: {
+          day_of_week: number
+          dish_name: string
+          id?: string
+          user_id: string
+          variant_id: string
+          variant_title: string
+          week_iso: string
+        }
+        Update: {
+          day_of_week?: number
+          dish_name?: string
+          id?: string
+          user_id?: string
+          variant_id?: string
+          variant_title?: string
+          week_iso?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'meal_plan_meals_variant_id_fkey'
+            columns: ['variant_id']
+            referencedRelation: 'variants'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      user_settings: {
+        Row: {
+          excluded_staple_ids: string[]
+          staples_on: boolean
+          use_it_up: boolean
+          user_id: string
+        }
+        Insert: {
+          excluded_staple_ids?: string[]
+          staples_on?: boolean
+          use_it_up?: boolean
+          user_id: string
+        }
+        Update: {
+          excluded_staple_ids?: string[]
+          staples_on?: boolean
+          use_it_up?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
       cooked_log: {
         Row: {
           cooked_on: string

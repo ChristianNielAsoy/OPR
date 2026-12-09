@@ -1,10 +1,12 @@
 <template>
   <q-page class="q-pa-md">
-    <div v-if="loading" class="flex flex-center q-mt-xl">
-      <q-spinner-dots color="primary" size="48px" />
+    <div v-if="loading" class="q-pa-xs">
+      <q-skeleton type="text" width="45%" height="28px" class="q-mb-xs" animation="wave" />
+      <q-skeleton type="text" width="30%" height="14px" class="q-mb-md" animation="wave" />
+      <SkeletonList :count="5" />
     </div>
 
-    <template v-else>
+    <q-pull-to-refresh v-else @refresh="onRefresh">
       <div class="row items-center q-mb-xs">
         <div class="text-h5 text-weight-bold col">{{ groupName }}</div>
         <q-btn
@@ -157,9 +159,7 @@
                 <span v-if="v.technique"
                   ><q-icon name="local_fire_department" size="12px" /> {{ v.technique }}</span
                 >
-                <q-badge :color="statusColor(v.status)" size="xs" class="text-capitalize">{{
-                  v.status
-                }}</q-badge>
+                <StatusBadge :status="v.status" />
                 <span v-if="v.cooked_count > 0" class="text-positive">
                   <q-icon name="restaurant" size="11px" /> cooked {{ v.cooked_count }}×
                 </span>
@@ -182,7 +182,7 @@
           </div>
         </q-card-section>
       </q-card>
-    </template>
+    </q-pull-to-refresh>
   </q-page>
 </template>
 
@@ -192,6 +192,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
 import { useGroceryStore } from '@/stores/groceryStore'
+import SkeletonList from '@/components/SkeletonList.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { useHaptics } from '@/composables/useHaptics'
 
 interface VariantRow {
   id: string
@@ -207,6 +210,7 @@ const route = useRoute()
 const router = useRouter()
 const $q = useQuasar()
 const grocery = useGroceryStore()
+const haptics = useHaptics()
 const groupId = route.params['id'] as string
 
 const loading = ref(true)
@@ -252,10 +256,6 @@ const visibleVariants = computed(() =>
     : sortedVariants.value,
 )
 
-function statusColor(s: string): string {
-  return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
-}
-
 function cookRandom(): void {
   const pool = visibleVariants.value
   if (!pool.length) return
@@ -274,6 +274,7 @@ async function addToGrocery(variantId: string, dishName: string): Promise<void> 
     .filter(Boolean) as string[]
   if (!names.length) return
   grocery.addMany(names, dishName)
+  void haptics.impact('light')
   $q.notify({
     type: 'positive',
     message: `Added ${names.length} ingredients to grocery`,
@@ -350,4 +351,51 @@ onMounted(async () => {
 
   loading.value = false
 })
+
+async function onRefresh(done: () => void): Promise<void> {
+  loading.value = true
+  variants.value = []
+  signatureIngredients.value = []
+  const [gRes, vRes, aRes] = await Promise.all([
+    supabase.from('groups').select('name').eq('id', groupId).single(),
+    supabase
+      .from('variants')
+      .select('id, title, time_mins, technique, status, dish:dishes!dish_id(name)')
+      .eq('group_id', groupId)
+      .order('title'),
+    supabase
+      .from('group_areas')
+      .select('area:areas!area_code(name, level)')
+      .eq('group_id', groupId)
+      .eq('is_primary', true)
+      .limit(1)
+      .maybeSingle(),
+  ])
+  groupName.value = (gRes.data as { name: string } | null)?.name ?? ''
+  const areaRaw = (aRes.data as { area: { name: string; level: string } | null } | null)?.area
+  primaryArea.value = areaRaw ? { name: areaRaw.name, level: areaRaw.level } : null
+  const rawVariants = ((vRes.data ?? []) as any[]).map((v) => ({
+    id: v.id as string,
+    title: v.title as string,
+    dish_name: (v.dish as { name: string } | null)?.name ?? '',
+    time_mins: v.time_mins as number | null,
+    technique: v.technique as string | null,
+    status: v.status as string,
+    cooked_count: 0,
+  }))
+  const variantIds = rawVariants.map((v) => v.id)
+  if (variantIds.length > 0) {
+    const { data: cData } = await supabase
+      .from('cooked_log')
+      .select('variant_id')
+      .in('variant_id', variantIds)
+    for (const row of (cData ?? []) as { variant_id: string }[]) {
+      const v = rawVariants.find((r) => r.id === row.variant_id)
+      if (v) v.cooked_count++
+    }
+  }
+  variants.value = rawVariants
+  loading.value = false
+  done()
+}
 </script>

@@ -14,16 +14,23 @@ export function useFavorites() {
   }
 
   async function toggleFav(variantId: string): Promise<void> {
-    if (isFav.value) {
-      await supabase.from('favorites').delete().eq('variant_id', variantId)
-      isFav.value = false
+    const previous = isFav.value
+    isFav.value = !previous // optimistic
+    if (previous) {
+      const { error } = await supabase.from('favorites').delete().eq('variant_id', variantId)
+      if (error) isFav.value = previous // rollback
     } else {
       const {
         data: { session },
       } = await supabase.auth.getSession()
-      if (!session?.user) return
-      await supabase.from('favorites').insert({ user_id: session.user.id, variant_id: variantId })
-      isFav.value = true
+      if (!session?.user) {
+        isFav.value = previous // rollback
+        return
+      }
+      const { error } = await supabase
+        .from('favorites')
+        .insert({ user_id: session.user.id, variant_id: variantId })
+      if (error) isFav.value = previous // rollback
     }
   }
 

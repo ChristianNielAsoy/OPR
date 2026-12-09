@@ -1,8 +1,33 @@
 <template>
   <q-page class="q-pa-md">
-    <!-- Loading -->
-    <div v-if="loading" class="flex flex-center q-mt-xl">
-      <q-spinner-dots color="primary" size="48px" />
+    <!-- Loading skeleton -->
+    <div v-if="loading" class="q-pa-xs">
+      <q-skeleton type="text" width="30%" height="13px" class="q-mb-xs" animation="wave" />
+      <q-skeleton type="text" width="70%" height="30px" class="q-mb-sm" animation="wave" />
+      <div class="row q-gutter-xs q-mb-md">
+        <q-skeleton v-for="n in 4" :key="n" type="QChip" width="62px" animation="wave" />
+      </div>
+      <q-skeleton type="text" width="40%" height="18px" class="q-mb-sm" animation="wave" />
+      <q-list>
+        <q-item v-for="n in 6" :key="n" class="q-px-none q-py-xs">
+          <q-item-section side>
+            <q-skeleton type="circle" size="20px" animation="wave" />
+          </q-item-section>
+          <q-item-section>
+            <q-skeleton type="text" width="80%" height="16px" animation="wave" />
+          </q-item-section>
+        </q-item>
+      </q-list>
+      <q-skeleton type="text" width="40%" height="18px" class="q-mt-md q-mb-sm" animation="wave" />
+      <q-skeleton
+        v-for="n in 3"
+        :key="n"
+        type="text"
+        width="95%"
+        height="14px"
+        class="q-mb-xs"
+        animation="wave"
+      />
     </div>
 
     <!-- Error -->
@@ -42,7 +67,7 @@
         <span v-if="variant.technique">
           <q-icon name="local_fire_department" size="14px" /> {{ variant.technique }}
         </span>
-        <q-badge :color="statusColor" class="text-capitalize">{{ variant.status }}</q-badge>
+        <StatusBadge :status="variant.status" />
         <q-badge v-if="variant.dish_category" color="grey-3" text-color="grey-7">
           {{ variant.dish_category }}
         </q-badge>
@@ -62,7 +87,10 @@
           :icon="isFav ? 'favorite' : 'favorite_border'"
           :color="isFav ? 'negative' : 'grey-5'"
           size="sm"
-          @click="void toggleFav(variantId)"
+          @click="
+            void haptics.impact('light')
+            void toggleFav(variantId)
+          "
         />
         <q-btn
           flat
@@ -219,160 +247,228 @@
         </div>
       </div>
 
-      <q-banner
-        v-if="outOfLinearRange"
-        class="bg-orange-1 text-orange-9 q-mb-md rounded-borders"
-        dense
-      >
-        <template #avatar><q-icon name="info" color="orange" /></template>
-        Salt, spices, and cook time may not scale linearly at this ratio.
-      </q-banner>
-
-      <!-- Ingredients (F08 + F09 + F28) -->
-      <div class="row items-center q-mb-sm">
-        <div class="text-subtitle1 text-weight-medium col">Ingredients</div>
-        <q-btn
-          v-if="anyPrepped"
-          flat
-          dense
-          no-caps
-          size="sm"
-          color="grey-5"
-          label="Reset"
-          @click="preppedIds = []"
-        />
-        <!-- Unit guide (F41) -->
-        <q-btn
-          flat
-          round
-          dense
-          icon="straighten"
-          color="grey-5"
-          size="sm"
-          @click="unitGuideOpen = true"
-        >
-          <q-tooltip>Unit conversions</q-tooltip>
-        </q-btn>
-      </div>
-      <div v-for="sec in ingredientSections" :key="sec.label ?? '_main'">
-        <div
-          v-if="sec.label"
-          class="text-caption text-grey-6 text-uppercase q-mt-sm q-mb-xs q-pl-xs"
-        >
-          {{ sec.label }}
+      <!-- Segmented tabs -->
+      <div class="q-pt-sm q-pb-xs">
+        <div class="chef-segment">
+          <button
+            :class="['chef-seg-btn', { active: activeTab === 'ingredients' }]"
+            @click="activeTab = 'ingredients'"
+          >
+            Ingredients
+          </button>
+          <button
+            :class="['chef-seg-btn', { active: activeTab === 'steps' }]"
+            @click="activeTab = 'steps'"
+          >
+            Steps
+          </button>
         </div>
-        <q-list separator>
-          <q-item v-for="ing in sec.items" :key="ing.id" class="q-px-none">
-            <!-- Prep checkbox (F28) -->
-            <q-item-section side top>
-              <q-checkbox
-                :model-value="preppedIds.includes(ing.id)"
-                color="positive"
-                dense
-                @update:model-value="togglePrepped(ing.id)"
-              />
-            </q-item-section>
-
-            <q-item-section :class="preppedIds.includes(ing.id) ? 'text-grey-4' : ''">
-              <q-item-label
-                :style="preppedIds.includes(ing.id) ? 'text-decoration: line-through' : ''"
-              >
-                <span class="text-weight-medium">{{ ing.display }}</span>
-                <span :class="appliedSwaps[ing.id] ? 'text-accent text-weight-medium' : ''">
-                  {{ appliedSwaps[ing.id]?.name ?? ing.name }}
-                </span>
-                <span v-if="ing.prep_note" class="text-grey-6">, {{ ing.prep_note }}</span>
-                <q-badge
-                  v-if="appliedSwaps[ing.id]"
-                  color="accent"
-                  text-color="white"
-                  class="q-ml-xs"
-                  size="xs"
-                  >swap</q-badge
-                >
-                <!-- Saved swap indicator (F30) -->
-                <q-badge
-                  v-if="appliedSwaps[ing.id] && savedSwaps[ing.id] === appliedSwaps[ing.id]?.id"
-                  color="primary"
-                  text-color="white"
-                  class="q-ml-xs"
-                  size="xs"
-                  ><q-icon name="bookmark" size="10px"
-                /></q-badge>
-                <q-badge v-if="ing.optional" color="grey-4" text-color="grey-8" class="q-ml-xs"
-                  >optional</q-badge
-                >
-              </q-item-label>
-              <q-item-label v-if="appliedSwaps[ing.id]" caption>
-                <span class="text-grey-6">original: {{ ing.name }}</span>
-                <q-btn
-                  flat
-                  dense
-                  size="xs"
-                  color="primary"
-                  label="undo"
-                  class="q-ml-xs"
-                  @click="undoSwap(ing.id)"
-                />
-              </q-item-label>
-              <q-item-label v-if="ing.warn_linear" caption class="text-orange-8">
-                may not scale linearly
-              </q-item-label>
-              <!-- Where to find it (F27) -->
-              <q-item-label v-if="ing.where_to_find" caption class="text-grey-5">
-                <q-icon name="store" size="12px" /> {{ ing.where_to_find }}
-              </q-item-label>
-            </q-item-section>
-
-            <!-- Swap icon (F09) -->
-            <q-item-section v-if="hasSwaps(ing.id)" side>
-              <q-btn
-                flat
-                round
-                dense
-                icon="swap_horiz"
-                :color="appliedSwaps[ing.id] ? 'accent' : 'grey-6'"
-                size="sm"
-                @click="openSwapDialog(ing.id, ing.name)"
-              />
-            </q-item-section>
-          </q-item>
-        </q-list>
       </div>
 
-      <!-- Add missing to grocery list (F29) -->
-      <q-btn
-        v-if="matchResult && matchResult.missing_names.length > 0"
-        flat
-        no-caps
-        icon="add_shopping_cart"
-        color="grey-7"
-        label="Add missing to grocery list"
-        class="q-mt-sm full-width"
-        @click="addMissingToGrocery"
-      />
+      <transition name="fade" mode="out-in">
+        <!-- Ingredients tab -->
+        <div v-if="activeTab === 'ingredients'" key="ing">
+          <q-banner
+            v-if="outOfLinearRange"
+            class="bg-orange-1 text-orange-9 q-mb-md rounded-borders"
+            dense
+          >
+            <template #avatar><q-icon name="info" color="orange" /></template>
+            Salt, spices, and cook time may not scale linearly at this ratio.
+          </q-banner>
 
-      <q-separator class="q-my-md" />
+          <div class="row items-center q-mb-sm">
+            <div class="text-subtitle1 text-weight-medium col">Ingredients</div>
+            <q-btn
+              v-if="anyPrepped"
+              flat
+              dense
+              no-caps
+              size="sm"
+              color="grey-5"
+              label="Reset"
+              @click="preppedIds = []"
+            />
+            <!-- Unit guide (F41) -->
+            <q-btn
+              flat
+              round
+              dense
+              icon="straighten"
+              color="grey-5"
+              size="sm"
+              @click="unitGuideOpen = true"
+            >
+              <q-tooltip>Unit conversions</q-tooltip>
+            </q-btn>
+          </div>
+          <div v-for="sec in ingredientSections" :key="sec.label ?? '_main'">
+            <div
+              v-if="sec.label"
+              class="text-caption text-grey-6 text-uppercase q-mt-sm q-mb-xs q-pl-xs"
+            >
+              {{ sec.label }}
+            </div>
+            <q-list separator>
+              <q-item v-for="ing in sec.items" :key="ing.id" class="q-px-none">
+                <!-- Prep checkbox (F28) -->
+                <q-item-section side top>
+                  <q-checkbox
+                    :model-value="preppedIds.includes(ing.id)"
+                    color="positive"
+                    dense
+                    @update:model-value="togglePrepped(ing.id)"
+                  />
+                </q-item-section>
 
-      <!-- Steps -->
-      <div class="text-subtitle1 text-weight-medium q-mb-sm">Steps</div>
-      <div v-for="step in variant.steps" :key="step.step_order" class="row q-mb-md">
-        <div class="text-h6 text-grey-5 q-mr-md" style="min-width: 28px">{{ step.step_order }}</div>
-        <div class="text-body1 col">{{ step.body }}</div>
-      </div>
+                <q-item-section :class="preppedIds.includes(ing.id) ? 'text-grey-4' : ''">
+                  <q-item-label
+                    :style="preppedIds.includes(ing.id) ? 'text-decoration: line-through' : ''"
+                  >
+                    <span class="text-weight-medium">{{ ing.display }}</span>
+                    <span :class="appliedSwaps[ing.id] ? 'text-accent text-weight-medium' : ''">
+                      {{ appliedSwaps[ing.id]?.name ?? ing.name }}
+                    </span>
+                    <span v-if="ing.prep_note" class="text-grey-6">, {{ ing.prep_note }}</span>
+                    <q-badge
+                      v-if="appliedSwaps[ing.id]"
+                      color="accent"
+                      text-color="white"
+                      class="q-ml-xs"
+                      size="xs"
+                      >swap</q-badge
+                    >
+                    <!-- Saved swap indicator (F30) -->
+                    <q-badge
+                      v-if="appliedSwaps[ing.id] && savedSwaps[ing.id] === appliedSwaps[ing.id]?.id"
+                      color="primary"
+                      text-color="white"
+                      class="q-ml-xs"
+                      size="xs"
+                      ><q-icon name="bookmark" size="10px"
+                    /></q-badge>
+                    <q-badge v-if="ing.optional" color="grey-4" text-color="grey-8" class="q-ml-xs"
+                      >optional</q-badge
+                    >
+                  </q-item-label>
+                  <q-item-label v-if="appliedSwaps[ing.id]" caption>
+                    <span class="text-grey-6">original: {{ ing.name }}</span>
+                    <q-btn
+                      flat
+                      dense
+                      size="xs"
+                      color="primary"
+                      label="undo"
+                      class="q-ml-xs"
+                      @click="undoSwap(ing.id)"
+                    />
+                  </q-item-label>
+                  <q-item-label v-if="ing.warn_linear" caption class="text-orange-8">
+                    may not scale linearly
+                  </q-item-label>
+                  <!-- Where to find it (F27) -->
+                  <q-item-label v-if="ing.where_to_find" caption class="text-grey-5">
+                    <q-icon name="store" size="12px" /> {{ ing.where_to_find }}
+                  </q-item-label>
+                </q-item-section>
+
+                <!-- Swap icon (F09) -->
+                <q-item-section v-if="hasSwaps(ing.id)" side>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="swap_horiz"
+                    :color="appliedSwaps[ing.id] ? 'accent' : 'grey-6'"
+                    size="sm"
+                    @click="openSwapDialog(ing.id, ing.name)"
+                  />
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </div>
+
+          <!-- Add missing to grocery list (F29) -->
+          <q-btn
+            v-if="matchResult && matchResult.missing_names.length > 0"
+            flat
+            no-caps
+            icon="add_shopping_cart"
+            color="grey-7"
+            label="Add missing to grocery list"
+            class="q-mt-sm full-width"
+            @click="addMissingToGrocery"
+          />
+        </div>
+
+        <!-- Steps tab -->
+        <div v-else key="steps">
+          <div v-for="step in variant.steps" :key="step.step_order" class="row q-mb-md">
+            <div class="text-h6 text-grey-5 q-mr-md" style="min-width: 28px">
+              {{ step.step_order }}
+            </div>
+            <div class="col">
+              <div class="text-body1">{{ step.body }}</div>
+              <!-- Step timer (auto-detected duration) -->
+              <div v-if="parsedStepDuration(step.body) !== null" class="chef-timer-card q-mt-xs">
+                <div class="row items-center q-gutter-sm">
+                  <span
+                    class="text-h6 text-weight-bold"
+                    :class="isStepTimerCritical(step.step_order) ? 'text-negative' : 'text-primary'"
+                  >
+                    {{ formatStepTimer(step.step_order, step.body) }}
+                  </span>
+                  <q-btn
+                    v-if="!isStepTimerRunning(step.step_order)"
+                    flat
+                    dense
+                    round
+                    icon="play_arrow"
+                    color="primary"
+                    size="sm"
+                    @click="startStepTimer(step.step_order, step.body)"
+                  />
+                  <q-btn
+                    v-else
+                    flat
+                    dense
+                    round
+                    icon="pause"
+                    color="primary"
+                    size="sm"
+                    @click="pauseStepTimer(step.step_order)"
+                  />
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    icon="restart_alt"
+                    color="grey-5"
+                    size="sm"
+                    @click="resetStepTimer(step.step_order, step.body)"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cook FAB -->
+          <div v-if="variant.steps.length > 0" class="row justify-center q-mt-md q-mb-lg">
+            <q-btn
+              unelevated
+              rounded
+              color="primary"
+              icon="restaurant_menu"
+              label="Cook"
+              @click="enterCookMode()"
+            />
+          </div>
+        </div>
+      </transition>
 
       <!-- Action row -->
       <q-separator class="q-my-md" />
       <div class="row q-gutter-sm">
-        <q-btn
-          flat
-          no-caps
-          icon="menu_book"
-          color="primary"
-          label="Cook"
-          class="col"
-          @click="enterCookMode"
-        />
         <q-btn
           flat
           no-caps
@@ -556,10 +652,10 @@
     <!-- Cook mode overlay (F39) -->
     <div
       v-if="cookMode && variant"
-      class="fixed-full column items-center justify-center bg-white q-pa-xl"
-      style="z-index: 100; overflow-y: auto"
+      class="fixed-full column items-center justify-center q-pa-xl"
+      style="z-index: 100; overflow-y: auto; background: #1c1410; color: #f5ede0"
     >
-      <div class="text-caption text-grey-6 q-mb-sm">
+      <div class="text-caption q-mb-sm" style="color: rgba(245, 237, 224, 0.6)">
         Step {{ currentStep + 1 }} of {{ variant.steps.length }}
       </div>
       <q-linear-progress
@@ -600,13 +696,13 @@
               size="sm"
               icon="stop"
               label="Stop"
-              color="grey-6"
+              color="grey-4"
               @click="stopTimer"
             />
           </div>
         </div>
         <div v-else class="q-gutter-xs">
-          <div class="text-caption text-grey-6 q-mb-xs">Set timer:</div>
+          <div class="text-caption q-mb-xs" style="color: rgba(245, 237, 224, 0.6)">Set timer:</div>
           <q-btn
             v-for="mins in [5, 10, 15, 30]"
             :key="mins"
@@ -614,7 +710,7 @@
             dense
             no-caps
             size="sm"
-            color="grey-7"
+            color="primary"
             :label="`${mins}m`"
             @click="startTimer(mins * 60)"
           />
@@ -649,6 +745,7 @@
           @click="
             cookMode = false
             stopTimer()
+            wl.release()
             openLogDialog()
           "
         />
@@ -657,12 +754,13 @@
         flat
         dense
         size="sm"
-        color="grey-5"
+        color="grey-3"
         label="Exit cook mode"
         class="q-mt-xl"
         @click="
           cookMode = false
           stopTimer()
+          wl.release()
         "
       />
 
@@ -882,7 +980,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, watch, onMounted } from 'vue'
+import { ref, computed, reactive, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
@@ -898,6 +996,9 @@ import { usePlannerStore } from '@/stores/plannerStore'
 import { scaleIngredient } from '@/composables/useServingsScaler'
 import type { ScalableIngredient, ScaledIngredient } from '@/composables/useServingsScaler'
 import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { useWakeLock } from '@/composables/useWakeLock'
+import { useHaptics } from '@/composables/useHaptics'
 
 type FullScaledIngredient = ScaledIngredient & {
   prep_note: string | null
@@ -987,6 +1088,16 @@ const siblings = ref<Sibling[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const similarVariants = ref<SimilarVariant[]>([])
+const activeTab = ref<'ingredients' | 'steps'>('ingredients')
+
+// Step timers (steps tab inline timers)
+interface StepTimerState {
+  durationSecs: number
+  remaining: number
+  running: boolean
+}
+const stepTimers = ref<Record<number, StepTimerState>>({})
+const stepTimerIntervals: Record<number, ReturnType<typeof setInterval>> = {}
 
 const swapsMap = reactive<Record<string, SwapOption[]>>({})
 const appliedSwaps = reactive<Record<string, AppliedSwap>>({})
@@ -1036,6 +1147,8 @@ function selectNoteChip(kind: string): void {
 // Planner (F51)
 const plannerStore = usePlannerStore()
 const plannerDialogOpen = ref(false)
+const wl = useWakeLock()
+const haptics = useHaptics()
 
 function addToPlanner(dayIndex: number): void {
   if (!variant.value) return
@@ -1059,18 +1172,18 @@ const inAnyCollection = computed(
   () => collectionsStore.collectionsForVariant(variantId.value).length > 0,
 )
 
-function toggleCollection(colId: string): void {
+async function toggleCollection(colId: string): Promise<void> {
   if (collectionsStore.hasVariant(colId, variantId.value)) {
-    collectionsStore.removeVariant(colId, variantId.value)
+    await collectionsStore.removeVariant(colId, variantId.value)
   } else {
-    collectionsStore.addVariant(colId, variantId.value)
+    await collectionsStore.addVariant(colId, variantId.value)
   }
 }
 
-function createAndAdd(): void {
+async function createAndAdd(): Promise<void> {
   if (!newCollectionName.value.trim()) return
-  const col = collectionsStore.create(newCollectionName.value)
-  collectionsStore.addVariant(col.id, variantId.value)
+  const col = await collectionsStore.create(newCollectionName.value)
+  await collectionsStore.addVariant(col.id, variantId.value)
   newCollectionName.value = ''
 }
 
@@ -1097,6 +1210,7 @@ function startTimer(seconds: number): void {
   timerInterval = setInterval(() => {
     if (timerSecs.value <= 0) {
       stopTimer()
+      void haptics.impact('medium')
       $q.notify({ type: 'positive', message: 'Timer done!', icon: 'alarm', timeout: 5000 })
       return
     }
@@ -1139,6 +1253,81 @@ function prevStep(): void {
   stopTimer()
 }
 
+// Step timers (steps tab)
+function parsedStepDuration(body: string): number | null {
+  const match = /(\d+)\s*(?:min(?:ute)?s?)/i.exec(body)
+  return match ? parseInt(match[1]!) * 60 : null
+}
+
+function isStepTimerRunning(stepOrder: number): boolean {
+  return stepTimers.value[stepOrder]?.running ?? false
+}
+
+function isStepTimerCritical(stepOrder: number): boolean {
+  const t = stepTimers.value[stepOrder]
+  return t ? t.remaining <= 10 && t.remaining > 0 : false
+}
+
+function formatStepTimer(stepOrder: number, body: string): string {
+  const t = stepTimers.value[stepOrder]
+  const secs = t ? t.remaining : (parsedStepDuration(body) ?? 0)
+  const m = Math.floor(secs / 60)
+  const s = secs % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+function startStepTimer(stepOrder: number, body: string): void {
+  if (stepTimerIntervals[stepOrder]) {
+    clearInterval(stepTimerIntervals[stepOrder])
+    delete stepTimerIntervals[stepOrder]
+  }
+  const duration = parsedStepDuration(body) ?? 0
+  const existing = stepTimers.value[stepOrder]
+  const remaining = existing && existing.remaining > 0 ? existing.remaining : duration
+  stepTimers.value = {
+    ...stepTimers.value,
+    [stepOrder]: { durationSecs: duration, remaining, running: true },
+  }
+  stepTimerIntervals[stepOrder] = setInterval(() => {
+    const t = stepTimers.value[stepOrder]
+    if (!t) return
+    if (t.remaining <= 0) {
+      pauseStepTimer(stepOrder)
+      void haptics.impact('medium')
+      $q.notify({
+        type: 'positive',
+        message: `Step ${stepOrder} timer done!`,
+        icon: 'alarm',
+        timeout: 5000,
+      })
+      return
+    }
+    stepTimers.value = { ...stepTimers.value, [stepOrder]: { ...t, remaining: t.remaining - 1 } }
+  }, 1000)
+  void wl.request()
+}
+
+function pauseStepTimer(stepOrder: number): void {
+  if (stepTimerIntervals[stepOrder]) {
+    clearInterval(stepTimerIntervals[stepOrder])
+    delete stepTimerIntervals[stepOrder]
+  }
+  const t = stepTimers.value[stepOrder]
+  if (t) stepTimers.value = { ...stepTimers.value, [stepOrder]: { ...t, running: false } }
+}
+
+function resetStepTimer(stepOrder: number, body: string): void {
+  if (stepTimerIntervals[stepOrder]) {
+    clearInterval(stepTimerIntervals[stepOrder])
+    delete stepTimerIntervals[stepOrder]
+  }
+  const duration = parsedStepDuration(body) ?? 0
+  stepTimers.value = {
+    ...stepTimers.value,
+    [stepOrder]: { durationSecs: duration, remaining: duration, running: false },
+  }
+}
+
 // Unit guide (F41)
 const unitGuideOpen = ref(false)
 const unitGuide = {
@@ -1161,6 +1350,7 @@ const currentStep = ref(0)
 function enterCookMode(): void {
   currentStep.value = 0
   cookMode.value = true
+  void wl.request()
 }
 
 // ── Scaling (F08) ─────────────────────────────────────────────────────────────
@@ -1217,19 +1407,6 @@ const totalRequired = computed(
 const haveCount = computed(() => {
   if (!matchResult.value) return 0
   return totalRequired.value - matchResult.value.missing_count
-})
-
-// ── Status color ──────────────────────────────────────────────────────────────
-
-const statusColor = computed(() => {
-  switch (variant.value?.status) {
-    case 'tested':
-      return 'positive'
-    case 'sourced':
-      return 'info'
-    default:
-      return 'grey'
-  }
 })
 
 // ── Sibling switcher (F07) ───────────────────────────────────────────────────
@@ -1298,6 +1475,7 @@ async function addMissingToPantry(name: string): Promise<void> {
 function addMissingToGrocery(): void {
   if (!matchResult.value || !variant.value) return
   grocery.addMany(matchResult.value.missing_names, variant.value.title)
+  void haptics.impact('light')
   $q.notify({ type: 'positive', message: 'Added to grocery list', icon: 'add_shopping_cart' })
 }
 
@@ -1455,6 +1633,12 @@ async function loadVariant(id: string): Promise<void> {
   siblings.value = []
   preppedIds.value = []
   similarVariants.value = []
+  activeTab.value = 'ingredients'
+  Object.values(stepTimerIntervals).forEach((id) => clearInterval(id))
+  Object.keys(stepTimerIntervals).forEach((k) => {
+    delete stepTimerIntervals[+k]
+  })
+  stepTimers.value = {}
   Object.keys(swapsMap).forEach((k) => {
     delete swapsMap[k]
   })
@@ -1608,4 +1792,44 @@ watch(variantId, (newId) => {
   if (newId) void loadVariant(newId)
 })
 onMounted(() => void loadVariant(variantId.value))
+onUnmounted((): void => {
+  stopTimer()
+  wl.release()
+  Object.values(stepTimerIntervals).forEach((id) => clearInterval(id))
+})
 </script>
+
+<style scoped>
+.chef-segment {
+  display: flex;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: var(--chef-radius-pill, 100px);
+  padding: 2px;
+}
+.chef-seg-btn {
+  flex: 1;
+  padding: 6px 16px;
+  border: none;
+  border-radius: var(--chef-radius-pill, 100px);
+  background: transparent;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background 150ms,
+    color 150ms;
+  color: inherit;
+}
+.chef-seg-btn.active {
+  background: #fff;
+  color: #c0581a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.chef-timer-card {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(192, 88, 26, 0.08);
+  border-radius: var(--chef-radius-sm, 8px);
+  padding: 4px 10px;
+}
+</style>

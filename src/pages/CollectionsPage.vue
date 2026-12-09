@@ -136,9 +136,9 @@ function openCreate(): void {
   createDialog.open = true
 }
 
-function confirmCreate(): void {
+async function confirmCreate(): Promise<void> {
   if (!createDialog.name.trim()) return
-  cols.create(createDialog.name)
+  await cols.create(createDialog.name)
   createDialog.open = false
 }
 

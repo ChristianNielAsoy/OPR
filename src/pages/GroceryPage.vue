@@ -147,10 +147,10 @@ const $q = useQuasar()
 const grocery = useGroceryStore()
 const manualItem = ref('')
 
-function addManual(): void {
+async function addManual(): Promise<void> {
   const name = manualItem.value.trim()
   if (!name) return
-  grocery.addMany([name], '')
+  await grocery.addMany([name], '')
   manualItem.value = ''
 }
 

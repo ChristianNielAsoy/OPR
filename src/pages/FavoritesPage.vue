@@ -20,8 +20,8 @@
       />
     </div>
 
-    <div v-if="loading" class="flex flex-center q-mt-xl">
-      <q-spinner-dots color="primary" size="48px" />
+    <div v-if="loading" class="q-pa-xs">
+      <SkeletonCard v-for="n in 5" :key="n" />
     </div>
 
     <template v-else>
@@ -59,14 +59,12 @@
       </div>
 
       <!-- Favorites -->
-      <div
+      <EmptyState
         v-if="filteredItems.length === 0 && items.length === 0"
-        class="text-center q-mt-xl text-grey-6"
-      >
-        <q-icon name="favorite_border" size="64px" />
-        <div class="q-mt-sm">No favorites yet.</div>
-        <div class="text-body2 q-mt-xs">Tap the ♡ on any recipe to save it here.</div>
-      </div>
+        icon="bookmark_border"
+        title="No saved recipes"
+        subtitle="Tap the bookmark on any recipe to save it here"
+      />
 
       <div v-else-if="filteredItems.length === 0" class="text-center q-mt-xl text-grey-6">
         No favorites in this group.
@@ -105,53 +103,48 @@
           </q-card-section>
         </q-card>
 
-        <q-card
+        <q-slide-item
           v-for="item in filteredItems"
           :key="item.variant_id"
-          flat
-          bordered
-          clickable
-          class="q-mb-sm cursor-pointer"
-          @click="$router.push(`/variant/${item.variant_id}`)"
+          right-color="negative"
+          class="q-mb-sm"
+          @right="({ reset }) => onSlideDelete(item, reset)"
         >
-          <q-card-section class="q-py-sm">
-            <div class="row items-start justify-between no-wrap">
-              <div class="col">
-                <div class="text-subtitle2 text-weight-medium">{{ item.dish_name }}</div>
-                <div class="text-body2 text-grey-7">{{ item.variant_title }}</div>
-                <div class="row items-center q-gutter-xs q-mt-xs text-caption text-grey-6">
-                  <span v-if="item.group_name">
-                    <q-icon name="place" size="12px" /> {{ item.group_name }}
-                  </span>
-                  <span v-if="item.time_mins">
-                    <q-icon name="schedule" size="12px" /> {{ item.time_mins }}m
-                  </span>
-                  <q-badge :color="statusColor(item.status)" size="xs" class="text-capitalize">
-                    {{ item.status }}
-                  </q-badge>
-                  <span v-if="item.cooked_count > 0" class="text-positive">
-                    <q-icon name="restaurant" size="11px" /> {{ item.cooked_count }}×
-                  </span>
-                </div>
-              </div>
-              <div class="column items-center">
-                <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="favorite"
-                  color="negative"
-                  size="xs"
-                  class="q-mt-xs"
-                  @click.stop="void unfavorite(item.variant_id)"
-                >
-                  <q-tooltip>Remove from favorites</q-tooltip>
-                </q-btn>
-              </div>
+          <template #right>
+            <div class="row items-center q-pr-md">
+              <q-icon name="delete" size="24px" />
             </div>
-          </q-card-section>
-        </q-card>
+          </template>
+          <q-card
+            flat
+            bordered
+            clickable
+            class="full-width cursor-pointer"
+            @click="$router.push(`/variant/${item.variant_id}`)"
+          >
+            <q-card-section class="q-py-sm">
+              <div class="row items-start justify-between no-wrap">
+                <div class="col">
+                  <div class="text-subtitle2 text-weight-medium">{{ item.dish_name }}</div>
+                  <div class="text-body2 text-grey-7">{{ item.variant_title }}</div>
+                  <div class="row items-center q-gutter-xs q-mt-xs text-caption text-grey-6">
+                    <span v-if="item.group_name">
+                      <q-icon name="place" size="12px" /> {{ item.group_name }}
+                    </span>
+                    <span v-if="item.time_mins">
+                      <q-icon name="schedule" size="12px" /> {{ item.time_mins }}m
+                    </span>
+                    <StatusBadge :status="item.status" />
+                    <span v-if="item.cooked_count > 0" class="text-positive">
+                      <q-icon name="restaurant" size="11px" /> {{ item.cooked_count }}×
+                    </span>
+                  </div>
+                </div>
+                <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
+              </div>
+            </q-card-section>
+          </q-card>
+        </q-slide-item>
       </div>
 
       <!-- Recently cooked (F45) -->
@@ -212,9 +205,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { supabase } from '@/boot/supabase'
+import SkeletonCard from '@/components/SkeletonCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { useHaptics } from '@/composables/useHaptics'
 
 const router = useRouter()
+const $q = useQuasar()
+const haptics = useHaptics()
 
 interface FavItem {
   variant_id: string
@@ -270,10 +270,6 @@ const filteredItems = computed(() => {
   return list
 })
 
-function statusColor(s: string): string {
-  return s === 'tested' ? 'positive' : s === 'sourced' ? 'info' : 'grey'
-}
-
 function surpriseMe(): void {
   const pool = filteredItems.value
   if (!pool.length) return
@@ -281,9 +277,38 @@ function surpriseMe(): void {
   void router.push(`/variant/${pick.variant_id}`)
 }
 
-async function unfavorite(variantId: string): Promise<void> {
-  await supabase.from('favorites').delete().eq('variant_id', variantId)
-  items.value = items.value.filter((i) => i.variant_id !== variantId)
+function onSlideDelete(item: FavItem, reset: () => void): void {
+  const idx = items.value.findIndex((i) => i.variant_id === item.variant_id)
+  if (idx === -1) return
+  items.value.splice(idx, 1)
+
+  void haptics.impact('medium')
+  let cancelled = false
+  const timer = setTimeout(async () => {
+    if (cancelled) return
+    const { error } = await supabase.from('favorites').delete().eq('variant_id', item.variant_id)
+    if (error) {
+      items.value.splice(idx, 0, item)
+      $q.notify({ type: 'negative', message: 'Failed to remove favorite', icon: 'error' })
+    }
+  }, 4000)
+
+  $q.notify({
+    message: `Removed "${item.dish_name}"`,
+    timeout: 3800,
+    actions: [
+      {
+        label: 'Undo',
+        color: 'white',
+        handler: () => {
+          cancelled = true
+          clearTimeout(timer)
+          items.value.splice(idx, 0, item)
+          reset()
+        },
+      },
+    ],
+  })
 }
 
 onMounted(async () => {

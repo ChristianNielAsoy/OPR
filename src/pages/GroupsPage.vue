@@ -29,11 +29,9 @@
       />
     </div>
 
-    <div v-if="loading" class="flex flex-center q-mt-xl">
-      <q-spinner-dots color="primary" size="48px" />
-    </div>
+    <SkeletonList v-if="loading" :count="6" />
 
-    <template v-else>
+    <q-pull-to-refresh v-else @refresh="onRefresh">
       <!-- Group search — shown when there are many groups -->
       <q-input
         v-if="groups.length > 5"
@@ -70,6 +68,14 @@
           rounded
         />
       </div>
+
+      <!-- Empty state -->
+      <EmptyState
+        v-if="groups.length === 0"
+        icon="explore"
+        title="No groups yet"
+        subtitle="Groups will appear here as recipes are added"
+      />
 
       <!-- Try something new (F22) — groups with no cooked recipes -->
       <div v-if="newGroups.length > 0" class="q-mb-lg">
@@ -182,13 +188,15 @@
           </q-card>
         </div>
       </template>
-    </template>
+    </q-pull-to-refresh>
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { supabase } from '@/boot/supabase'
+import SkeletonList from '@/components/SkeletonList.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 interface GroupItem {
   id: string
@@ -253,7 +261,8 @@ const byIslandGroup = computed(() => {
   return sections
 })
 
-onMounted(async () => {
+async function fetchGroups(): Promise<void> {
+  loading.value = true
   const { data: gData } = await supabase
     .from('groups')
     .select('id, name, tier')
@@ -265,17 +274,11 @@ onMounted(async () => {
     return
   }
 
-  const { data: vData } = await supabase.from('variants').select('group_id')
-
-  const { data: cData } = await supabase
-    .from('cooked_log')
-    .select('variant:variants!variant_id(group_id)')
-
-  // Primary area codes per group for island group classification
-  const { data: aData } = await supabase
-    .from('group_areas')
-    .select('group_id, area_code')
-    .eq('is_primary', true)
+  const [{ data: vData }, { data: cData }, { data: aData }] = await Promise.all([
+    supabase.from('variants').select('group_id'),
+    supabase.from('cooked_log').select('variant:variants!variant_id(group_id)'),
+    supabase.from('group_areas').select('group_id, area_code').eq('is_primary', true),
+  ])
 
   const primaryAreaByGroup: Record<string, string> = {}
   for (const a of (aData ?? []) as { group_id: string; area_code: string }[]) {
@@ -303,5 +306,12 @@ onMounted(async () => {
   }))
 
   loading.value = false
-})
+}
+
+onMounted(() => void fetchGroups())
+
+async function onRefresh(done: () => void): Promise<void> {
+  await fetchGroups()
+  done()
+}
 </script>

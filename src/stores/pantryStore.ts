@@ -1,11 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { supabase } from '@/boot/supabase'
 import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
-
-const STAPLES_KEY = 'chef_staples_on'
-const EXCLUDED_KEY = 'chef_excluded_staples'
-const USE_IT_UP_KEY = 'chef_use_it_up'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -92,17 +88,45 @@ export const usePantryStore = defineStore('pantry', () => {
     return items.value.some((i) => i.ingredient_id === id)
   }
 
-  // ── Staples ────────────────────────────────────────────────────────────────
+  // ── Staples (Supabase-backed via user_settings) ────────────────────────────
 
-  const savedStaples = localStorage.getItem(STAPLES_KEY)
-  const savedExcluded = localStorage.getItem(EXCLUDED_KEY)
-
-  const staplesOn = ref<boolean>(savedStaples !== null ? savedStaples === 'true' : true)
-  const excludedStapleIds = ref<string[]>(
-    savedExcluded ? (JSON.parse(savedExcluded) as string[]) : [],
-  )
+  const staplesOn = ref<boolean>(true)
+  const excludedStapleIds = ref<string[]>([])
   const loadedStaples = ref<{ id: string; name: string }[]>([])
   const staplesLoaded = ref(false)
+  const settingsLoaded = ref(false)
+
+  async function fetchSettings(): Promise<void> {
+    if (settingsLoaded.value) return
+    const { data } = await supabase
+      .from('user_settings')
+      .select('staples_on, excluded_staple_ids, use_it_up')
+      .maybeSingle()
+    if (data) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const row = data as any
+      staplesOn.value = row.staples_on as boolean
+      excludedStapleIds.value = (row.excluded_staple_ids as string[]) ?? []
+      _useItUp.value = row.use_it_up as boolean
+    }
+    settingsLoaded.value = true
+  }
+
+  async function saveSettings(): Promise<void> {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return
+    await supabase.from('user_settings').upsert(
+      {
+        user_id: user.id,
+        staples_on: staplesOn.value,
+        excluded_staple_ids: excludedStapleIds.value,
+        use_it_up: _useItUp.value,
+      },
+      { onConflict: 'user_id' },
+    )
+  }
 
   async function fetchStaples(): Promise<void> {
     if (staplesLoaded.value) return
@@ -121,6 +145,7 @@ export const usePantryStore = defineStore('pantry', () => {
 
   function toggleStaples(): void {
     staplesOn.value = !staplesOn.value
+    void saveSettings()
   }
 
   function isStapleExcluded(id: string): boolean {
@@ -131,12 +156,21 @@ export const usePantryStore = defineStore('pantry', () => {
     const idx = excludedStapleIds.value.indexOf(id)
     if (idx === -1) excludedStapleIds.value.push(id)
     else excludedStapleIds.value.splice(idx, 1)
+    void saveSettings()
   }
 
-  // ── Use-it-up mode ─────────────────────────────────────────────────────────
+  // ── Use-it-up mode (Supabase-backed via user_settings) ────────────────────
 
-  const savedUseItUp = localStorage.getItem(USE_IT_UP_KEY)
-  const useItUp = ref<boolean>(savedUseItUp !== null ? savedUseItUp === 'true' : false)
+  const _useItUp = ref<boolean>(false)
+
+  // Computed with setter so v-model="pantry.useItUp" in PantryPage still works.
+  const useItUp = computed({
+    get: () => _useItUp.value,
+    set: (val: boolean) => {
+      _useItUp.value = val
+      void saveSettings()
+    },
+  })
 
   function daysUntilExpiry(expires_on: string): number {
     const today = new Date()
@@ -167,13 +201,22 @@ export const usePantryStore = defineStore('pantry', () => {
     ...(staplesOn.value ? enabledStapleIds.value : []),
   ])
 
-  // ── Persistence (settings only — pantry is in Supabase) ───────────────────
+  // ── Import helper (used by SettingsPage restore) ───────────────────────────
 
-  watch(staplesOn, (val) => localStorage.setItem(STAPLES_KEY, String(val)))
-  watch(excludedStapleIds, (val) => localStorage.setItem(EXCLUDED_KEY, JSON.stringify(val)), {
-    deep: true,
-  })
-  watch(useItUp, (val) => localStorage.setItem(USE_IT_UP_KEY, String(val)))
+  async function applySettings(prefs: {
+    staples_on?: boolean
+    excluded_staple_ids?: string[]
+    use_it_up?: boolean
+  }): Promise<void> {
+    if (typeof prefs.staples_on === 'boolean') staplesOn.value = prefs.staples_on
+    if (Array.isArray(prefs.excluded_staple_ids))
+      excludedStapleIds.value = prefs.excluded_staple_ids
+    if (typeof prefs.use_it_up === 'boolean') _useItUp.value = prefs.use_it_up
+    await saveSettings()
+  }
+
+  // ── Auto-fetch settings on store creation ─────────────────────────────────
+  void fetchSettings()
 
   return {
     items,
@@ -190,6 +233,7 @@ export const usePantryStore = defineStore('pantry', () => {
     excludedStapleIds,
     enabledStapleIds,
     fetchStaples,
+    fetchSettings,
     toggleStaples,
     isStapleExcluded,
     toggleStapleExclusion,
@@ -200,5 +244,6 @@ export const usePantryStore = defineStore('pantry', () => {
     selectedIds,
     hasIngredients,
     pantryIdsForMatch,
+    applySettings,
   }
 })
