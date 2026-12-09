@@ -36,27 +36,27 @@ gantt
     section Phase 1: MVP (Must)
     Schema, Supabase, RLS, 30 seed recipes   :p1a, 2026-12-07, 4w
     Matcher, swaps, recipe page, variants     :p1b, after p1a, 8w
-    Scaler, add/edit form, status labels      :p1c, after p1b, 3w
+    Scaler, add/edit form, notes, status      :p1c, after p1b, 4w
 
     section Phase 2: Core+ (Should)
     2A Smarter matching                       :p2a, after p1c, 6w
     2B Exploration and groups                 :p2b, after p2a, 6w
-    2C Cooking, cookbook, nutrition           :p2c, after p2b, 10w
+    2C Cooking, cookbook, notes, prices, nutrition :p2c, after p2b, 16w
 
     section Phase 3: Extras (Could)
-    Map, cook mode, grocery list, collections :p3, after p2c, 7w
+    Map, cook mode, grocery, collections, prices :p3, after p2c, 13w
 
     section Phase 4: Nice-to-have (Later)
-    Offline, planner, cost, photo scan, voice :p4, after p3, 10w
+    Offline, planner, map views, photo scan, voice :p4, after p3, 9w
 ```
 
 | Phase           | Priority | Features | Dev-days | Part-time   | Full-time   |
 | --------------- | -------- | -------- | -------- | ----------- | ----------- |
-| 1. MVP          | Must     | 13       | 37       | wks 1-15    | ~7 wks      |
-| 2. Core+        | Should   | 27       | 55       | wks 16-37   | ~11 wks     |
-| 3. Extras       | Could    | 12       | 18       | wks 38-44   | ~4 wks      |
-| 4. Nice-to-have | Later    | 7        | ~25      | wks 45-54   | ~5 wks      |
-| **Total**       |          | **59**   | **~135** | **~54 wks** | **~27 wks** |
+| 1. MVP          | Must     | 14       | 39       | wks 1–16    | ~8 wks      |
+| 2. Core+        | Should   | 32       | 70       | wks 17–44   | ~14 wks     |
+| 3. Extras       | Could    | 16       | 32       | wks 45–57   | ~7 wks      |
+| 4. Nice-to-have | Later    | 6        | ~21      | wks 58–66   | ~4 wks      |
+| **Total**       |          | **68**   | **~162** | **~66 wks** | **~33 wks** |
 
 Recommendation: ship Phase 1 alone first (~3.5 months part-time), cook from it for a few weeks, then decide what in Phase 2 you actually miss.
 
@@ -83,6 +83,7 @@ Done when: pick ingredients, get ranked recipes from 30 seeded dishes, swap an i
 | F11 | Add/edit/delete recipes                                |
 | F12 | Recipe status label (draft, sourced, tested)           |
 | F13 | Starter recipe set (30 recipes, 5-6 Tier A groups)     |
+| F32 | Notes per recipe (shown at top on next cook; quick chips + free text; mark fixed) |
 
 ### Phase 2: Core+ (Should)
 
@@ -110,23 +111,30 @@ Done when: pick ingredients, get ranked recipes from 30 seeded dishes, swap an i
 | F26 | Signature ingredients per group                    |
 | F27 | "Where to find it" notes                           |
 
-**2C. Cooking, personal cookbook, nutrition**
+**2C. Cooking, personal cookbook, notes, prices, nutrition**
 
-| ID  | Feature                                                                            |
-| --- | ---------------------------------------------------------------------------------- |
-| F28 | Prep checklist                                                                     |
-| F29 | Add missing to grocery list                                                        |
-| F30 | Saved personal swaps                                                               |
-| F31 | Favorites                                                                          |
-| F32 | Notes (shown up front on next cook)                                                |
-| F33 | Cooked log (date and rating)                                                       |
-| F34 | Authenticity label (traditional, adapted, my version)                              |
-| F35 | Source link                                                                        |
-| F36 | JSON export/backup                                                                 |
-| F37 | Import from link, text, or paste (saved as draft)                                  |
-| F57 | Nutrition per serving: calories, protein, carbs, fat, sodium (labeled "estimated") |
-| F58 | Nutrition filters ("under X kcal", "low sodium") and variant side-by-side compare  |
-| F59 | Swap nutrition change ("swap adds ~40 kcal, -300 mg sodium per serving")           |
+| ID               | Feature                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| F28              | Prep checklist                                                                       |
+| F29              | Add missing to grocery list                                                          |
+| F30              | Saved personal swaps                                                                 |
+| F31              | Favorites                                                                            |
+| F32 _(enhanced)_ | Notes — ingredient-level notes with adjusted amounts (richer version; see F67)       |
+| F33              | Cooked log (date and rating)                                                         |
+| F34              | Authenticity label (traditional, adapted, my version)                                |
+| F35              | Source link                                                                          |
+| F36              | JSON export/backup                                                                   |
+| F37              | Import from link, text, or paste (saved as draft)                                    |
+| F52              | Cost per serving (PHP) _(moved from Phase 4)_                                        |
+| F57              | Nutrition per serving: calories, protein, carbs, fat, sodium (labeled "estimated")   |
+| F58              | Nutrition filters ("under X kcal", "low sodium") and variant side-by-side compare    |
+| F59              | Swap nutrition change ("swap adds ~40 kcal, -300 mg sodium per serving")             |
+| F60              | Ingredient price log (your own prices)                                               |
+| F63              | Budget filter ("under ₱X") on matcher and browse                                    |
+| F65              | Cheapest swap suggestions ("swap X for Y, save ₱Z")                                 |
+| F67              | Ingredient-level cooking notes with adjusted amounts                                 |
+| F68              | "Add gradually" hints for salt, patis, vinegar, sugar, chili                         |
+| F18 _(enhanced)_ | "Buy 1, unlock more" — now shows estimated cost                                      |
 
 ### Phase 3: Extras (Could)
 
@@ -144,18 +152,21 @@ Done when: pick ingredients, get ranked recipes from 30 seeded dishes, swap an i
 | F47 | Cultural context note (1-2 lines per variant)              |
 | F48 | Budget/carinderia mode                                     |
 | F49 | Cook-the-region progress                                   |
+| F61 | Reference price import (DA/PSA)                            |
+| F62 | Price history and stale flags                              |
+| F64 | Budget picker                                              |
+| F66 | Shopping list total vs budget                              |
 
 ### Phase 4: Nice-to-have (Later)
 
-| ID  | Feature                         |
-| --- | ------------------------------- |
-| F50 | Offline reading                 |
-| F51 | Weekly meal planner             |
-| F52 | Cost per serving (PHP)          |
-| F53 | Map views (group, dish, cooked) |
-| F54 | Daily pick                      |
-| F55 | Photo scan of ingredients       |
-| F56 | Voice add to pantry             |
+| ID  | Feature                                                           |
+| --- | ----------------------------------------------------------------- |
+| F50 | Offline reading                                                   |
+| F51 | Weekly meal planner _(+ weekly budget when Phase 4 ships)_        |
+| F53 | Map views (group, dish, cooked)                                   |
+| F54 | Daily pick                                                        |
+| F55 | Photo scan of ingredients                                         |
+| F56 | Voice add to pantry                                               |
 
 ---
 
@@ -173,7 +184,7 @@ erDiagram
         uuid id PK
         text name
         uuid parent_id FK
-        int tier "A, B, C rollout"
+        int tier "1=A, 2=B, 3=C rollout"
     }
     group_areas {
         uuid group_id PK
@@ -196,7 +207,7 @@ erDiagram
         int base_servings
         int time_mins
         text technique
-        text flavor_tags
+        text flavor_tags "text array"
         text status "draft, sourced, tested"
         text authenticity "traditional, adapted, mine"
         text source_url
@@ -205,7 +216,7 @@ erDiagram
     ingredient_master {
         uuid id PK
         text name
-        text aliases "array of local and English names"
+        text base_unit "kg, L, pc"
         text category
         uuid parent_id FK
         bool is_staple
@@ -219,6 +230,11 @@ erDiagram
         text nutrient_source "PhilFCT, USDA, manual"
         text where_to_find
     }
+    ingredient_aliases {
+        uuid id PK
+        uuid ingredient_id FK
+        text alias "UNIQUE"
+    }
     variant_ingredients {
         uuid id PK
         uuid variant_id FK
@@ -230,6 +246,8 @@ erDiagram
         text role "main, aromatic, seasoning, garnish"
         bool optional
         bool scalable
+        bool edible_basis "false = as-purchased (default)"
+        bool add_gradually "true = show taste-as-you-go hint"
     }
     steps {
         uuid id PK
@@ -262,7 +280,14 @@ erDiagram
         uuid id PK
         uuid user_id
         uuid variant_id FK
+        uuid variant_ingredient_id FK "nullable — links to one ingredient row"
+        text kind "general, adjustment, quick-chip"
         text body
+        numeric adjust_qty "nullable — adjusted amount"
+        text adjust_unit "nullable"
+        bool resolved "true = archived (fix confirmed)"
+        bool pinned "true = always shown at top"
+        timestamptz created_at
     }
     cooked_log {
         uuid id PK
@@ -277,6 +302,34 @@ erDiagram
         uuid ingredient_id PK
         uuid substitute_id FK
     }
+    ingredient_prices {
+        uuid id PK
+        uuid user_id
+        uuid ingredient_id FK
+        numeric price_php
+        numeric pack_qty
+        text pack_unit
+        numeric price_per_base "normalized to base_unit"
+        text store
+        date observed_on
+    }
+    price_references {
+        uuid id PK
+        uuid ingredient_id FK
+        numeric price_per_base
+        text region_code "PSGC code, e.g. NCR"
+        date week_start
+        text source "DA, PSA"
+        text source_url
+    }
+    user_settings {
+        uuid user_id PK
+        numeric default_budget_php
+        text budget_scope "meal or serving"
+        text cost_mode "extra or full"
+        bool include_staples
+        int stale_days "default 30"
+    }
 
     areas ||--o{ areas : "parent of"
     groups ||--o{ groups : "parent of"
@@ -287,18 +340,22 @@ erDiagram
     areas ||--o{ variants : "origin"
     variants ||--o{ variant_ingredients : "uses"
     ingredient_master ||--o{ variant_ingredients : "used in"
+    ingredient_master ||--o{ ingredient_aliases : "named by"
     variants ||--o{ steps : "has"
     ingredient_master ||--o{ substitutions : "original"
     ingredient_master ||--o{ substitutions : "replacement"
     ingredient_master ||--o{ pantry_items : "stocked"
     variants ||--o{ favorites : "saved"
     variants ||--o{ variant_notes : "noted"
+    variant_ingredients }o--o{ variant_notes : "annotates"
     variants ||--o{ cooked_log : "cooked"
     ingredient_master ||--o{ saved_swaps : "swapped"
+    ingredient_master ||--o{ ingredient_prices : "priced"
+    ingredient_master ||--o{ price_references : "reference"
 ```
 
-**Reference tables:** `areas`, `groups`, `group_areas`, `dishes`, `variants`, `ingredient_master`, `variant_ingredients`, `steps`, `substitutions`.
-**Personal tables (filtered by `user_id` via RLS):** `pantry_items`, `favorites`, `variant_notes`, `cooked_log`, `saved_swaps`.
+**Reference tables:** `areas`, `groups`, `group_areas`, `dishes`, `variants`, `ingredient_master`, `ingredient_aliases`, `variant_ingredients`, `steps`, `substitutions`, `price_references`.
+**Personal tables (filtered by `user_id` via RLS):** `pantry_items`, `favorites`, `variant_notes`, `cooked_log`, `saved_swaps`, `ingredient_prices`, `user_settings`.
 
 **Rollup rule:** a variant's `origin_area_code` can be at any PSGC level. A municipality code counts for its province and region.
 
@@ -341,21 +398,31 @@ flowchart LR
     F09["F09 Swaps"] --> F10["F10 Swap-aware matching"]
     F10 --> F16["F16 Cuisine-aware swaps"]
     F09 --> F59["F59 Swap nutrition change"]
+    F09 --> F65["F65 Cheapest swap"]
     F57 --> F58["F58 Nutrition filters and compare"]
     F57 --> F59
     F08["F08 Servings adjuster"] --> F28["F28 Prep checklist"]
     F28 --> F29["F29 Add missing to grocery list"]
+    F28 --> F67["F67 Ingredient notes + amounts"]
     F29 --> F40["F40 Grocery list"]
+    F32["F32 Notes"] --> F67
     F33["F33 Cooked log"] --> F22["F22 Try something new"]
     F33 --> F49["F49 Cook-the-region progress"]
     F24["F24 Group rollout"] --> F38["F38 Province map"]
     F38 --> F53["F53 Map views"]
+    F60["F60 Ingredient prices"] --> F52["F52 Cost per serving"]
+    F52 --> F63["F63 Budget filter"]
+    F52 --> F64["F64 Budget picker"]
+    F52 --> F65
+    F52 --> F66["F66 Shopping list total"]
 ```
 
 Build notes:
 
 - Ingredient aliases (F03) are the foundation. Get them right before Phase 2.
 - Start ingredient nutrition data entry during Phase 1 seeding, so each ingredient is mapped once.
+- Before adding prices or cost features, read `docs/PRICING-BUDGET.md`.
+- Before seeding or importing data, read `docs/DATA-SOURCES.md`.
 - F55 to F56 are last: weakest accuracy for Filipino ingredients.
 
 ---
@@ -370,6 +437,22 @@ Build notes:
 - Imported recipes are saved as `draft`, with the source link kept and the text rewritten in your own words.
 - Scaling: salt, spices, cook time, and pot size do not scale linearly, so show a warning.
 - Swap first, then scale.
+
+### Cost rules
+
+- Price order: your latest price (≤30 days), your older price (stale flag), reference price (labeled "NCR reference"), no price (partial). Your own price always wins.
+- Costs are always shown as **estimated** with price source and date.
+- Staples excluded from cost by default; a toggle includes them when they have a price.
+- Extra-cost mode: pantry items cost ₱0 — you see only what you need to buy. Full-cost mode: everything counts.
+- Recompute cost after a swap, then scale. Per-serving cost stays constant when servings change.
+
+### Notes rules
+
+- Notes are private (RLS by user_id). Never modify the base recipe.
+- Adjustment order: swap → your adjustment → scale.
+- An ingredient-level note stores an adjusted amount; the prep checklist shows it with a warning icon.
+- After the next cook, the app asks "did the fix work?" Resolving archives the note.
+- "Make this my version" saves a new variant with the F34 label instead of changing the original.
 
 ### Luzon group rollout
 
@@ -402,7 +485,7 @@ MIMAROPA groups are deferred.
 
 Format: each story has a one-line statement, then yes/no checks. A story is done when all its checks pass. Numbers marked _(default)_ are starting values you can change.
 
-**Phase 1 done when:** F01 to F13 pass, the adobo ×3 fixture returns correct results for the sample pantries below, and you can add your own recipe and cook from it.
+**Phase 1 done when:** F01 to F13 and F32 pass, the adobo ×3 fixture returns correct results for the sample pantries below, you can add your own recipe and cook from it, and you can leave a note that appears on the next visit.
 
 **Sample pantries for testing:**
 
@@ -543,9 +626,44 @@ Format: each story has a one-line statement, then yes/no checks. A story is done
 4. The seed loads from JSON with one command and is safe to rerun (no duplicates).
 5. No recipe text is copied verbatim. Source links are kept and wording is original.
 
+### F32 Notes
+
+**Story:** As a home cook, I want to leave myself notes after cooking, so that I improve the dish next time.
+
+1. After cooking I can add a note with quick chips (too salty, too sour, too sweet, too spicy, bland, overcooked, undercooked, too much [ingredient]), free text, and an optional rating in 3 taps or fewer.
+2. My latest unresolved note shows at the top of the recipe page.
+3. The prep checklist shows the note on the related ingredient.
+4. Notes are visible only to me (RLS).
+5. I can mark a note fixed, which archives it.
+
 ---
 
-## 10. Next steps
+## 10. Phase 2 additions
+
+For F60 to F66 user stories (ingredient prices, cost per serving, budget filter, budget picker, shopping list total), see `docs/PRICING-BUDGET.md` §5.
+
+### F67 Ingredient-level cooking notes with adjusted amounts
+
+**Story:** As a home cook, I want to attach a note to a specific ingredient with my adjusted amount, so that the prep checklist shows my fix automatically.
+
+1. A note can attach to one ingredient row and store an adjusted quantity and unit.
+2. The prep checklist shows the adjusted amount with a warning icon.
+3. Scaling applies after the adjustment (swap → adjustment → scale).
+4. After the next cook, the app asks "did the fix work?" and offers to resolve or refine.
+5. "Make this my version" saves a new variant (F34 label) without touching the original.
+
+### F68 "Add gradually" hints
+
+**Story:** As a home cook, I want certain ingredients flagged as "add gradually and taste", so that I don't over-season.
+
+1. Any ingredient row can be flagged `add_gradually` on the add/edit form.
+2. The prep checklist shows flagged ingredients with the hint "start with ¾ and taste".
+3. The hint text is editable per ingredient row.
+4. Flagging is a property of the variant ingredient row, not the ingredient master.
+
+---
+
+## 11. Next steps
 
 1. Create `CLAUDE.md` at the repo root and this file at `docs/CHEF-PLAN.md`.
 2. Session 1 (plan mode): scaffold Quasar, then write the first SQL migration from the ERD. Review it before applying.
