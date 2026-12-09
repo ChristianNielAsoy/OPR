@@ -185,6 +185,19 @@
                 <span v-if="cook.note" class="text-italic text-grey-5">"{{ cook.note }}"</span>
               </div>
             </q-item-section>
+            <q-item-section side>
+              <q-btn
+                flat
+                round
+                dense
+                icon="close"
+                color="grey-4"
+                size="xs"
+                @click="void deleteCook(cook.id)"
+              >
+                <q-tooltip>Remove this cook entry</q-tooltip>
+              </q-btn>
+            </q-item-section>
           </q-item>
         </q-list>
       </q-expansion-item>
@@ -922,7 +935,7 @@ const pantry = usePantryStore()
 
 const collectionsStore = useCollectionsStore()
 const { isFav, fetchFav, toggleFav } = useFavorites()
-const { lastCook, allCooks, fetchAllCooks, logCook } = useCookedLog()
+const { lastCook, allCooks, fetchAllCooks, logCook, deleteCook } = useCookedLog()
 const { noteBody, noteId, fetchNote, saveNote, deleteNote } = useVariantNotes()
 const { savedSwaps, fetchSavedSwaps, saveSwap, removeSavedSwap } = useSavedSwaps()
 

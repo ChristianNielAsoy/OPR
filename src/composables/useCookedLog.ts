@@ -64,5 +64,11 @@ export function useCookedLog() {
     return true
   }
 
-  return { lastCook, allCooks, fetchLastCook, fetchAllCooks, logCook }
+  async function deleteCook(id: string): Promise<void> {
+    await supabase.from('cooked_log').delete().eq('id', id)
+    allCooks.value = allCooks.value.filter((c) => c.id !== id)
+    lastCook.value = allCooks.value[0] ?? null
+  }
+
+  return { lastCook, allCooks, fetchLastCook, fetchAllCooks, logCook, deleteCook }
 }
