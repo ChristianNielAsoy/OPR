@@ -92,6 +92,39 @@
       </q-card-section>
     </q-card>
 
+    <!-- Highlights -->
+    <div v-if="topCooked.length > 0" class="text-subtitle2 text-grey-6 text-uppercase q-mb-sm">
+      Top recipes
+    </div>
+    <q-card v-if="topCooked.length > 0" flat bordered class="q-mb-lg">
+      <q-list dense>
+        <q-item
+          v-for="(item, idx) in topCooked"
+          :key="item.variant_id"
+          clickable
+          @click="$router.push(`/variant/${item.variant_id}`)"
+        >
+          <q-item-section avatar>
+            <div
+              class="text-h6 text-weight-bold"
+              :class="idx === 0 ? 'text-warning' : 'text-grey-5'"
+            >
+              {{ idx + 1 }}
+            </div>
+          </q-item-section>
+          <q-item-section>
+            <q-item-label class="text-weight-medium">{{ item.dish_name }}</q-item-label>
+            <q-item-label caption>{{ item.variant_title }}</q-item-label>
+          </q-item-section>
+          <q-item-section side>
+            <span class="text-caption text-positive">
+              <q-icon name="restaurant" size="12px" /> {{ item.count }}×
+            </span>
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </q-card>
+
     <!-- About -->
     <div class="text-subtitle2 text-grey-6 text-uppercase q-mb-sm">About</div>
     <q-card flat bordered>
@@ -115,6 +148,13 @@ import { usePlannerStore } from '@/stores/plannerStore'
 import { usePantryStore } from '@/stores/pantryStore'
 import { useGroceryStore } from '@/stores/groceryStore'
 
+interface TopCookedEntry {
+  variant_id: string
+  dish_name: string
+  variant_title: string
+  count: number
+}
+
 const $q = useQuasar()
 const collectionsStore = useCollectionsStore()
 const plannerStore = usePlannerStore()
@@ -128,19 +168,48 @@ const importFileInput = ref<HTMLInputElement | null>(null)
 
 const statsLoading = ref(true)
 const stats = reactive({ variants: 0, cooked: 0, favorites: 0, pantry: 0 })
+const topCooked = ref<TopCookedEntry[]>([])
 
 onMounted(async () => {
-  const [varRes, cookRes, favRes, pantryRes] = await Promise.all([
+  const [varRes, cookRes, favRes, pantryRes, topCookRes] = await Promise.all([
     supabase.from('variants').select('id', { count: 'exact', head: true }),
     supabase.from('cooked_log').select('id', { count: 'exact', head: true }),
     supabase.from('favorites').select('variant_id', { count: 'exact', head: true }),
     supabase.from('pantry_items').select('id', { count: 'exact', head: true }),
+    supabase.from('cooked_log').select('variant_id'),
   ])
   stats.variants = varRes.count ?? 0
   stats.cooked = cookRes.count ?? 0
   stats.favorites = favRes.count ?? 0
   stats.pantry = pantryRes.count ?? 0
   statsLoading.value = false
+
+  const counts: Record<string, number> = {}
+  for (const row of (topCookRes.data ?? []) as { variant_id: string }[]) {
+    counts[row.variant_id] = (counts[row.variant_id] ?? 0) + 1
+  }
+  const topIds = Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([id]) => id)
+  if (topIds.length > 0) {
+    const { data } = await supabase
+      .from('variants')
+      .select('id, title, dish:dishes!dish_id(name)')
+      .in('id', topIds)
+    topCooked.value = topIds
+      .map((id) => {
+        const v = ((data ?? []) as any[]).find((r) => r.id === id)
+        if (!v) return null
+        return {
+          variant_id: id,
+          dish_name: (v.dish as { name: string } | null)?.name ?? '',
+          variant_title: v.title as string,
+          count: counts[id] ?? 0,
+        }
+      })
+      .filter(Boolean) as TopCookedEntry[]
+  }
 })
 
 function triggerImport(): void {
