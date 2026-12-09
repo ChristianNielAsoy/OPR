@@ -86,6 +86,18 @@
           {{ pantry.items.length }} item{{ pantry.items.length !== 1 ? 's' : '' }}
         </div>
         <q-btn
+          v-if="hasExpiryItems"
+          flat
+          dense
+          round
+          :icon="pantrySort === 'expiry' ? 'event' : 'sort_by_alpha'"
+          :color="pantrySort === 'expiry' ? 'warning' : 'grey-6'"
+          size="sm"
+          @click="pantrySort = pantrySort === 'expiry' ? 'alpha' : 'expiry'"
+        >
+          <q-tooltip>{{ pantrySort === 'expiry' ? 'Sort A-Z' : 'Sort by expiry' }}</q-tooltip>
+        </q-btn>
+        <q-btn
           flat
           dense
           no-caps
@@ -303,9 +315,21 @@ const staplesCaption = computed(() => {
 
 const visibleResults = computed(() => results.value.filter((r) => !pantry.isSelected(r.id)))
 
-const sortedPantryItems = computed(() =>
-  [...pantry.items].sort((a, b) => a.name.localeCompare(b.name)),
-)
+const pantrySort = ref<'alpha' | 'expiry'>('alpha')
+const hasExpiryItems = computed(() => pantry.items.some((i) => i.expires_on))
+
+const sortedPantryItems = computed(() => {
+  const list = [...pantry.items]
+  if (pantrySort.value === 'expiry') {
+    return list.sort((a, b) => {
+      if (!a.expires_on && !b.expires_on) return a.name.localeCompare(b.name)
+      if (!a.expires_on) return 1
+      if (!b.expires_on) return -1
+      return a.expires_on.localeCompare(b.expires_on)
+    })
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name))
+})
 
 const filteredPantryItems = computed(() => {
   const q = pantryFilter.value.trim().toLowerCase()
