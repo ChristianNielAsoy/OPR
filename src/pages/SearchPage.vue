@@ -219,8 +219,43 @@
         </div>
       </div>
 
+      <!-- Recently cooked -->
+      <div v-if="recentCooks.length > 0" class="q-mt-md">
+        <div class="text-caption text-grey-6 q-mb-xs">Recently cooked</div>
+        <q-list separator>
+          <q-item
+            v-for="cook in recentCooks"
+            :key="cook.id"
+            clickable
+            dense
+            @click="openVariant(cook.variant_id)"
+          >
+            <q-item-section>
+              <q-item-label class="text-weight-medium">{{ cook.dish_name }}</q-item-label>
+              <q-item-label caption>{{ cook.variant_title }}</q-item-label>
+            </q-item-section>
+            <q-item-section side>
+              <div class="row items-center q-gutter-xs">
+                <span class="text-caption text-grey-5">{{ cook.cooked_on }}</span>
+                <q-rating
+                  v-if="cook.rating"
+                  :model-value="cook.rating"
+                  size="xs"
+                  color="warning"
+                  readonly
+                />
+              </div>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </div>
+
       <div
-        v-if="recentSearches.length === 0 && availableCategories.length === 0"
+        v-if="
+          recentSearches.length === 0 &&
+          availableCategories.length === 0 &&
+          recentCooks.length === 0
+        "
         class="text-center q-mt-xl text-grey-6"
       >
         <q-icon name="menu_book" size="64px" />
@@ -263,10 +298,29 @@ const browsingCategory = ref<string | null>(null)
 const browseResults = ref<VariantSearchResult[]>([])
 const browseLoading = ref(false)
 
+interface RecentCookEntry {
+  id: string
+  variant_id: string
+  dish_name: string
+  variant_title: string
+  cooked_on: string
+  rating: number | null
+}
+
+const recentCooks = ref<RecentCookEntry[]>([])
+
 onMounted(async () => {
-  const [catRes, favRes] = await Promise.all([
+  const [catRes, favRes, cookRes] = await Promise.all([
     supabase.from('dishes').select('category').not('category', 'is', null),
     supabase.from('favorites').select('variant_id'),
+    supabase
+      .from('cooked_log')
+      .select(
+        `id, cooked_on, rating,
+         variant:variants!variant_id(id, title, dish:dishes!dish_id(name))`,
+      )
+      .order('cooked_on', { ascending: false })
+      .limit(10),
   ])
   availableCategories.value = [
     ...new Set(
@@ -276,6 +330,23 @@ onMounted(async () => {
     ),
   ].sort()
   favSet.value = new Set(((favRes.data ?? []) as { variant_id: string }[]).map((r) => r.variant_id))
+  const seen = new Set<string>()
+  recentCooks.value = ((cookRes.data ?? []) as any[])
+    .filter((row) => {
+      const vid = (row.variant as { id: string } | null)?.id
+      if (!vid || seen.has(vid)) return false
+      seen.add(vid)
+      return true
+    })
+    .slice(0, 6)
+    .map((row) => ({
+      id: row.id as string,
+      variant_id: (row.variant as { id: string } | null)?.id ?? '',
+      dish_name: (row.variant?.dish as { name: string } | null)?.name ?? '',
+      variant_title: (row.variant as { title: string } | null)?.title ?? '',
+      cooked_on: row.cooked_on as string,
+      rating: row.rating as number | null,
+    }))
 })
 
 async function browseCategory(cat: string): Promise<void> {
