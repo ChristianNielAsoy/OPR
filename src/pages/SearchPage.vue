@@ -72,6 +72,18 @@
         >
           tested only
         </q-chip>
+        <!-- Favorites filter -->
+        <q-chip
+          v-if="favSet.size > 0"
+          clickable
+          dense
+          :color="filterFavs ? 'negative' : undefined"
+          :outline="!filterFavs"
+          icon="favorite"
+          @click="filterFavs = !filterFavs"
+        >
+          favorites only
+        </q-chip>
       </div>
     </div>
 
@@ -233,6 +245,7 @@ const searchQuery = ref('')
 const filterGroup = ref<string | null>(null)
 const filterStatus = ref<string | null>(null)
 const filterCategory = ref<string | null>(null)
+const filterFavs = ref(false)
 
 // category per variant_id — populated after each search
 const categoryByVariant = ref<Record<string, string | null>>({})
@@ -340,6 +353,7 @@ const filteredResults = computed(() => {
     if (filterStatus.value && r.status !== filterStatus.value) return false
     if (filterCategory.value && categoryByVariant.value[r.variant_id] !== filterCategory.value)
       return false
+    if (filterFavs.value && !favSet.value.has(r.variant_id)) return false
     return true
   })
 })
@@ -408,6 +422,7 @@ async function onSearch(value: string | number | null): Promise<void> {
   filterGroup.value = null
   filterStatus.value = null
   filterCategory.value = null
+  filterFavs.value = false
   void fetchCategories()
   void fetchCookedCounts()
 }
@@ -419,6 +434,7 @@ function clearAll(): void {
   filterGroup.value = null
   filterStatus.value = null
   filterCategory.value = null
+  filterFavs.value = false
   categoryByVariant.value = {}
   cookedByVariant.value = {}
 }
