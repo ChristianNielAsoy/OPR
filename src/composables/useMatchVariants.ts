@@ -20,6 +20,7 @@ export interface MatchResult {
   sibling_groups?: string[]
   category?: string | null
   flavor_tags?: string | null
+  cooked_count?: number
 }
 
 export interface MatchBuckets {

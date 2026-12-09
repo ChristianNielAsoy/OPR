@@ -322,6 +322,7 @@ async function rerun(): Promise<void> {
   matchStore.setResults(all)
   void enrichWithSiblings(all)
   void enrichWithMeta(all)
+  void enrichWithCookedCounts(all)
 }
 
 // ── Filters (F20) ─────────────────────────────────────────────────────────────
@@ -597,6 +598,21 @@ async function enrichWithSiblings(cards: MatchResult[]): Promise<void> {
   }
 }
 
+// ── Cooked count enrichment ───────────────────────────────────────────────────
+
+async function enrichWithCookedCounts(cards: MatchResult[]): Promise<void> {
+  if (!cards.length) return
+  const ids = cards.map((c) => c.variant_id)
+  const { data } = await supabase.from('cooked_log').select('variant_id').in('variant_id', ids)
+  const counts: Record<string, number> = {}
+  for (const row of (data ?? []) as { variant_id: string }[]) {
+    counts[row.variant_id] = (counts[row.variant_id] ?? 0) + 1
+  }
+  for (const card of cards) {
+    card.cooked_count = counts[card.variant_id] ?? 0
+  }
+}
+
 // ── Use-it-up sorting (F14) ───────────────────────────────────────────────────
 
 async function sortForUseItUp(bucketRef: MatchResult[]): Promise<void> {
@@ -631,6 +647,7 @@ onMounted(async () => {
   matchStore.setResults(all)
   void enrichWithSiblings(all)
   void enrichWithMeta(all)
+  void enrichWithCookedCounts(all)
 
   if (pantry.useItUp && pantry.expiringItems.length > 0) {
     await Promise.all([

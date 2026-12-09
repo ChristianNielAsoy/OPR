@@ -35,6 +35,9 @@
               <q-badge :color="statusColor(card.status)" size="xs" class="text-capitalize">
                 {{ card.status }}
               </q-badge>
+              <span v-if="card.cooked_count && card.cooked_count > 0" class="text-positive">
+                <q-icon name="restaurant" size="11px" /> {{ card.cooked_count }}×
+              </span>
             </div>
             <!-- F19: Same dish cooked in other cultures -->
             <div v-if="card.sibling_groups?.length" class="text-caption text-grey-5 q-mt-xs">
