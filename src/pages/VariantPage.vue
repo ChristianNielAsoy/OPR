@@ -371,6 +371,17 @@
         <q-btn
           flat
           no-caps
+          icon="check_circle"
+          color="positive"
+          label="Cooked!"
+          class="col"
+          @click="void quickLogCook()"
+        >
+          <q-tooltip>Log today's cook with no details</q-tooltip>
+        </q-btn>
+        <q-btn
+          flat
+          no-caps
           icon="restaurant"
           color="grey-7"
           label="Log cook"
@@ -1267,6 +1278,13 @@ async function saveLog(): Promise<void> {
     logDialog.open = false
     $q.notify({ type: 'positive', message: 'Cook logged!' })
   }
+}
+
+async function quickLogCook(): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10)
+  const ok = await logCook(variantId.value, today, null, '')
+  if (ok)
+    $q.notify({ type: 'positive', message: 'Cooked! Logged for today.', icon: 'check_circle' })
 }
 
 // ── Notes actions (F32) ──────────────────────────────────────────────────────
