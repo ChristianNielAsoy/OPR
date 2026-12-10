@@ -178,11 +178,7 @@
           color="primary"
           label="Clear filter"
           class="q-ml-sm"
-          @click="
-            filterGroup = null
-            filterStatus = null
-            filterCategory = null
-          "
+          @click="filterGroup = null; filterStatus = null; filterCategory = null"
         />
       </div>
 

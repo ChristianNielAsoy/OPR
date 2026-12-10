@@ -37,6 +37,16 @@
     </div>
 
     <template v-else-if="variant">
+      <!-- Hero image -->
+      <ImageUpload
+        :model-value="variant.image_url"
+        bucket="recipe-images"
+        :storage-path="variantId"
+        variant="hero"
+        class="q-mb-md"
+        @update:model-value="saveVariantImage"
+      />
+
       <!-- Sibling variant switcher (F07) -->
       <div v-if="siblings.length > 1" class="q-mb-md q-gutter-xs">
         <q-chip
@@ -311,6 +321,17 @@
             </div>
             <q-list separator>
               <q-item v-for="ing in sec.items" :key="ing.id" class="q-px-none">
+                <!-- Ingredient avatar -->
+                <q-item-section side top style="padding-right: 4px; min-width: 36px">
+                  <ImageUpload
+                    :model-value="ing.image_url"
+                    bucket="ingredient-images"
+                    :storage-path="ing.id"
+                    variant="avatar"
+                    @update:model-value="url => saveIngredientImage(ing.id, url)"
+                  />
+                </q-item-section>
+
                 <!-- Prep checkbox (F28) -->
                 <q-item-section side top>
                   <q-checkbox
@@ -997,6 +1018,7 @@ import { scaleIngredient } from '@/composables/useServingsScaler'
 import type { ScalableIngredient, ScaledIngredient } from '@/composables/useServingsScaler'
 import type { IngredientSearchResult } from '@/composables/useIngredientSearch'
 import StatusBadge from '@/components/StatusBadge.vue'
+import ImageUpload from '@/components/ImageUpload.vue'
 import { useWakeLock } from '@/composables/useWakeLock'
 import { useHaptics } from '@/composables/useHaptics'
 
@@ -1005,6 +1027,7 @@ type FullScaledIngredient = ScaledIngredient & {
   optional: boolean
   where_to_find: string | null
   section: string | null
+  image_url: string | null
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -1014,6 +1037,7 @@ interface VariantIngredient extends ScalableIngredient {
   optional: boolean
   where_to_find: string | null
   section: string | null
+  image_url: string | null
 }
 
 interface VariantDetail {
@@ -1031,6 +1055,7 @@ interface VariantDetail {
   authenticity: string | null
   source_url: string | null
   flavor_tags: string | null
+  image_url: string | null
   ingredients: VariantIngredient[]
   steps: { step_order: number; body: string }[]
 }
@@ -1379,6 +1404,7 @@ const scaledIngredients = computed((): FullScaledIngredient[] => {
       optional: ing.optional,
       where_to_find: ing.where_to_find,
       section: ing.section,
+      image_url: ing.image_url,
     }
   })
 })
@@ -1477,6 +1503,20 @@ function addMissingToGrocery(): void {
   grocery.addMany(matchResult.value.missing_names, variant.value.title)
   void haptics.impact('light')
   $q.notify({ type: 'positive', message: 'Added to grocery list', icon: 'add_shopping_cart' })
+}
+
+// ── Image upload handlers ────────────────────────────────────────────────────
+
+async function saveVariantImage(url: string): Promise<void> {
+  if (!variant.value) return
+  variant.value.image_url = url
+  await supabase.from('variants').update({ image_url: url }).eq('id', variantId.value)
+}
+
+async function saveIngredientImage(ingredientId: string, url: string): Promise<void> {
+  const ing = variant.value?.ingredients.find((i) => i.id === ingredientId)
+  if (ing) ing.image_url = url
+  await supabase.from('ingredient_master').update({ image_url: url }).eq('id', ingredientId)
 }
 
 // ── Cooked log actions (F33) ─────────────────────────────────────────────────
@@ -1650,12 +1690,12 @@ async function loadVariant(id: string): Promise<void> {
     .from('variants')
     .select(
       `
-      id, title, base_servings, time_mins, technique, status, authenticity, source_url, flavor_tags,
+      id, title, base_servings, time_mins, technique, status, authenticity, source_url, flavor_tags, image_url,
       dish:dishes!dish_id ( id, name, description, category ),
       grp:groups!group_id ( name ),
       variant_ingredients (
         id, qty, unit, prep_note, section, role, optional, scalable,
-        ingredient:ingredient_master!ingredient_id ( id, name, where_to_find )
+        ingredient:ingredient_master!ingredient_id ( id, name, where_to_find, image_url )
       ),
       steps ( step_order, body )
     `,
@@ -1688,7 +1728,7 @@ async function loadVariant(id: string): Promise<void> {
     role: string
     optional: boolean
     scalable: boolean
-    ingredient: { id: string; name: string; where_to_find: string | null } | null
+    ingredient: { id: string; name: string; where_to_find: string | null; image_url: string | null } | null
   }
   type RawStep = { step_order: number; body: string }
 
@@ -1700,6 +1740,7 @@ async function loadVariant(id: string): Promise<void> {
       id: vi.ingredient!.id,
       name: vi.ingredient!.name,
       where_to_find: vi.ingredient!.where_to_find,
+      image_url: vi.ingredient!.image_url,
       role: vi.role as ScalableIngredient['role'],
       qty: vi.qty,
       unit: vi.unit,
@@ -1724,6 +1765,7 @@ async function loadVariant(id: string): Promise<void> {
     authenticity: data.authenticity as string | null,
     source_url: data.source_url,
     flavor_tags: data.flavor_tags as string | null,
+    image_url: (raw['image_url'] as string | null) ?? null,
     ingredients,
     steps: [...((raw['steps'] as RawStep[]) ?? [])].sort((a, b) => a.step_order - b.step_order),
   }

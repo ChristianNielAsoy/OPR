@@ -140,7 +140,16 @@
                     </span>
                   </div>
                 </div>
-                <q-icon name="chevron_right" color="grey-5" class="q-mt-xs" />
+                <q-img
+                  v-if="item.image_url"
+                  :src="item.image_url"
+                  width="52px"
+                  height="52px"
+                  fit="cover"
+                  class="rounded-borders q-ml-sm"
+                  style="flex-shrink: 0"
+                />
+                <q-icon name="chevron_right" color="grey-5" class="q-mt-xs q-ml-xs" />
               </div>
             </q-card-section>
           </q-card>
@@ -224,6 +233,7 @@ interface FavItem {
   time_mins: number | null
   status: string
   cooked_count: number
+  image_url: string | null
 }
 
 interface CookEntry {
@@ -316,7 +326,7 @@ onMounted(async () => {
     supabase.from('favorites').select(`
       variant_id,
       variant:variants!variant_id (
-        title, time_mins, status,
+        title, time_mins, status, image_url,
         dish:dishes!dish_id ( name ),
         grp:groups!group_id ( name )
       )
@@ -344,6 +354,7 @@ onMounted(async () => {
     time_mins: (row.variant as { time_mins: number | null } | null)?.time_mins ?? null,
     status: (row.variant as { status: string } | null)?.status ?? 'draft',
     cooked_count: 0,
+    image_url: (row.variant as { image_url: string | null } | null)?.image_url ?? null,
   }))
 
   // Enrich with cooked counts

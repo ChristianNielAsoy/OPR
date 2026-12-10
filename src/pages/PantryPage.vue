@@ -63,6 +63,11 @@
         :disable="pantry.isSelected(item.id)"
         @click="void selectIngredient(item)"
       >
+        <q-item-section v-if="item.image_url" avatar>
+          <q-avatar size="36px" square style="border-radius: 4px">
+            <q-img :src="item.image_url" fit="cover" />
+          </q-avatar>
+        </q-item-section>
         <q-item-section>
           <q-item-label>{{ item.name }}</q-item-label>
           <q-item-label v-if="item.matched_via !== item.name" caption class="text-grey-6">

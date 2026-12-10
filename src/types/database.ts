@@ -336,6 +336,7 @@ export type Database = {
           fat_g: number | null
           grams_per_unit: number | null
           id: string
+          image_url: string | null
           is_staple: boolean
           kcal_per_100g: number | null
           name: string
@@ -352,6 +353,7 @@ export type Database = {
           fat_g?: number | null
           grams_per_unit?: number | null
           id?: string
+          image_url?: string | null
           is_staple?: boolean
           kcal_per_100g?: number | null
           name: string
@@ -368,6 +370,7 @@ export type Database = {
           fat_g?: number | null
           grams_per_unit?: number | null
           id?: string
+          image_url?: string | null
           is_staple?: boolean
           kcal_per_100g?: number | null
           name?: string
@@ -610,6 +613,7 @@ export type Database = {
           flavor_tags: string[] | null
           group_id: string | null
           id: string
+          image_url: string | null
           nutrition_override: Json | null
           origin_area_code: string | null
           source_url: string | null
@@ -625,6 +629,7 @@ export type Database = {
           flavor_tags?: string[] | null
           group_id?: string | null
           id?: string
+          image_url?: string | null
           nutrition_override?: Json | null
           origin_area_code?: string | null
           source_url?: string | null
@@ -640,6 +645,7 @@ export type Database = {
           flavor_tags?: string[] | null
           group_id?: string | null
           id?: string
+          image_url?: string | null
           nutrition_override?: Json | null
           origin_area_code?: string | null
           source_url?: string | null

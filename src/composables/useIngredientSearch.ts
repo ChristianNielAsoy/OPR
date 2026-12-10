@@ -8,6 +8,7 @@ export interface IngredientSearchResult {
   parent_id: string | null
   is_staple: boolean
   matched_via: string
+  image_url: string | null
 }
 
 const MIN_QUERY_LENGTH = 2
